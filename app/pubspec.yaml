@@ -1,0 +1,45 @@
+name: attendx
+description: College attendance for students and administrators.
+publish_to: none
+version: 2.10.0+21
+environment:
+  sdk: '>=3.8.0 <4.0.0'
+dependencies:
+  http: 1.6.0
+  flutter:
+    sdk: flutter
+  supabase_flutter: 2.18.4
+  intl: ^0.20.2
+  timezone: ^0.11.0
+  pdf: ^3.11.3
+  printing: ^5.14.2
+  file_saver: ^0.3.1
+  web: ^1.1.1
+  firebase_core: ^4.0.0
+  firebase_messaging: ^16.0.0
+  shared_preferences: ^2.5.3
+  flutter_secure_storage: ^10.0.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/NotoSans-400.ttf
+    - assets/fonts/NotoSans-700.ttf
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-400.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-600.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-700.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-800.ttf
+          weight: 800
+        - asset: assets/fonts/Inter-900.ttf
+          weight: 900

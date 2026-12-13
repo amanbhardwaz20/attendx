@@ -1,0 +1,4 @@
+storeFile=/absolute/path/to/attendx-upload.jks
+storePassword=REPLACE_ME
+keyAlias=attendx
+keyPassword=REPLACE_ME

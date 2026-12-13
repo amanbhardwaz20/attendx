@@ -1,0 +1,26 @@
+project_id = "attendx"
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+max_rows = 1000
+[db]
+port = 54322
+major_version = 17
+[db.seed]
+enabled = false
+[auth]
+enabled = true
+site_url = "http://localhost:8080"
+additional_redirect_urls = ["http://localhost:8080", "com.attendx.app://auth/callback"]
+enable_signup = true
+minimum_password_length = 6
+[auth.email]
+require_current_password = true
+enable_signup = true
+enable_confirmations = true
+[functions.push-dispatch]
+verify_jwt = false
+
+[functions.student-access]
+verify_jwt = false

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="College attendance for students and administrators.">
+
+  <!--
+    Uncomment the tag below to lay the app out underneath the parts of the
+    screen that the device obstructs, such as a display cutout, the rounded
+    corners of the screen, or a home indicator.
+
+    Without it, the browser keeps the app clear of them, and `SafeArea` and
+    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
+    screen, and it is up to the app to keep its own content out of the way,
+    which is what `SafeArea` is for.
+  -->
+  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="AttendX">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>AttendX</title>
+  <meta name="theme-color" content="#102239">
+  <style>
+    body { margin: 0; background: #102239; }
+    #attendx-launch {
+      position: fixed; inset: 0; z-index: 99; display: grid; place-items: center;
+      background: radial-gradient(ellipse at 76% 20%, #51468a, #191e3b 48%, #102239 90%);
+      color: white; text-align: center; font: 16px system-ui, sans-serif;
+      padding: 24px; box-sizing: border-box; overflow: auto;
+    }
+    #attendx-launch img { width: 70px; height: 70px; }
+    #attendx-launch strong { display: block; margin-top: 12px; font-size: clamp(26px, 8vw, 34px); letter-spacing: -1px; }
+    #attendx-launch p { margin: 12px 0; }
+    #attendx-launch .track { width: min(174px, 100%); margin-inline: auto; height: 4px; background: #ffffff3d; border-radius: 9px; overflow: hidden; }
+    #attendx-launch .track::after {
+      content: ''; display: block; width: 38%; height: 100%; background: #b8f4d8;
+      border-radius: 9px; animation: attendx-sweep 1.05s ease-in-out infinite alternate;
+    }
+    #attendx-launch button {
+      color: #102239; background: #ffcd80; border: 0; border-radius: 8px;
+      padding: 10px 15px; font: inherit; font-weight: 700; cursor: pointer;
+    }
+    @keyframes attendx-sweep { to { transform: translateX(164%); } }
+    @media (prefers-reduced-motion: reduce) { #attendx-launch .track::after { animation: none; } }
+  </style>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <div id="attendx-launch">
+    <div>
+      <img src="icons/Icon-192.png" alt="">
+      <strong>AttendX</strong>
+      <p id="attendx-start-status" role="status">Getting AttendX ready</p>
+      <div class="track" aria-hidden="true"></div>
+      <button type="button" hidden>Reload AttendX</button>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const splash = document.getElementById('attendx-launch');
+      const retry = splash.querySelector('button');
+      retry.addEventListener('click', () => window.location.reload());
+      window.attendxShowLoadFailure = (message = 'AttendX could not load. Check your connection and retry.') => {
+        document.getElementById('attendx-start-status').textContent = message;
+        splash.querySelector('.track').hidden = true;
+        retry.hidden = false;
+      };
+      const timer = window.setTimeout(() => {
+        window.attendxShowLoadFailure('AttendX is taking longer than usual.');
+      }, 25000);
+      window.addEventListener('flutter-first-frame', () => {
+        window.clearTimeout(timer);
+        splash.remove();
+        document.body.style.background = '';
+        delete window.attendxShowLoadFailure;
+      }, { once: true });
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async onerror="window.attendxShowLoadFailure?.()"></script>
+</body>
+</html>
