@@ -642,7 +642,7 @@ class _AuthPageState extends State<AuthPage> {
       ),
     );
     return Scaffold(
-      backgroundColor: midnight,
+      backgroundColor: obsidian,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -727,69 +727,70 @@ class _SignInMasthead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brand = Row(
+    final brand = const Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 37,
-          height: 37,
-          decoration: BoxDecoration(
-            color: amber,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(Icons.bolt_rounded, color: midnight),
-        ),
-        const SizedBox(width: 9),
-        const Text(
+        AttendXLogoMark(size: 38),
+        SizedBox(width: 10),
+        Text(
           'AttendX',
           style: TextStyle(
             color: Colors.white,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             fontSize: 23,
             letterSpacing: -.8,
           ),
         ),
       ],
     );
-    return Padding(
-      padding: EdgeInsets.all(wide ? 39 : 22),
-      child: wide
-          ? Align(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 490),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    brand,
-                    const SizedBox(
-                      width: double.infinity,
-                      height: 272,
-                      child: CampusArtwork(),
-                    ),
-                    const Text(
-                      'Attendance, classes\nand exams',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 43,
-                        height: 1.1,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -1.5,
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [obsidian, Color(0xff0a2558)],
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(wide ? 39 : 22),
+        child: wide
+            ? Align(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 490),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      brand,
+                      const SizedBox(
+                        width: double.infinity,
+                        height: 272,
+                        child: OrbitArtwork(),
                       ),
-                    ),
-                  ],
+                      const Text(
+                        'Attendance, classes\nand exams',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 43,
+                          height: 1.1,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.4,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: brand),
+                  ),
+                  const SizedBox(width: 92, height: 80, child: OrbitArtwork()),
+                ],
               ),
-            )
-          : Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: FittedBox(fit: BoxFit.scaleDown, child: brand),
-                ),
-                const SizedBox(width: 105, height: 80, child: CampusArtwork()),
-              ],
-            ),
+      ),
     );
   }
 }

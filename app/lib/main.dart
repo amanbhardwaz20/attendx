@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart';
 // Keep the SDK Material import compatible with the Flutter plugins used here.
 // ignore: deprecated_member_use
@@ -827,6 +828,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               for (var i = 0; i < destinations.length; i++)
                 if (matches(i)) link(i),
           ];
+          final colors = Theme.of(context).colorScheme;
+          final isDark = Theme.of(context).brightness == Brightness.dark;
           return WorkspaceBackScope(
             atHome: index == 0,
             hasHistory: backStack.isNotEmpty,
@@ -834,6 +837,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             onBack: goBack,
             child: Scaffold(
               key: scaffoldKey,
+              extendBody: !wide && approved,
               appBar: AppBar(
                 leading: backStack.isNotEmpty
                     ? BackButton(onPressed: goBack)
@@ -913,12 +917,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 children: [
                   if (wide && approved)
                     Container(
-                      width: 248,
+                      width: 252,
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
+                        color: colors.surfaceContainerLow,
                         border: Border(
                           right: BorderSide(
-                            color: Theme.of(context).dividerColor,
+                            color: colors.outlineVariant.withValues(alpha: .75),
+                            width: 0.7,
                           ),
                         ),
                       ),
@@ -970,58 +975,109 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ],
               ),
               bottomNavigationBar: !wide && approved
-                  ? NavigationBar(
-                      selectedIndex: tab < 0 ? 3 : tab,
-                      height: 71,
-                      animationDuration: motion(context, 220),
-                      onDestinationSelected: (slot) {
-                        if (slot == 3) {
-                          if (admin) unawaited(refreshApprovals());
-                          scaffoldKey.currentState?.openDrawer();
-                        } else {
-                          openPage(tabs[slot]);
-                        }
-                      },
-                      destinations: [
-                        const NavigationDestination(
-                          icon: Icon(Icons.space_dashboard_outlined),
-                          selectedIcon: Icon(Icons.space_dashboard_rounded),
-                          label: 'Overview',
+                  ? SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(28),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: isDark ? .48 : .10,
+                                ),
+                                blurRadius: 24,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(28),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(
+                                sigmaX: 20,
+                                sigmaY: 20,
+                              ),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: colors.surface.withValues(
+                                    alpha: isDark ? .82 : .88,
+                                  ),
+                                  borderRadius: BorderRadius.circular(28),
+                                  border: Border.all(
+                                    color: colors.outlineVariant.withValues(
+                                      alpha: isDark ? .65 : .70,
+                                    ),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: NavigationBar(
+                                  selectedIndex: tab < 0 ? 3 : tab,
+                                  height: 66,
+                                  backgroundColor: Colors.transparent,
+                                  elevation: 0,
+                                  animationDuration: motion(context, 220),
+                                  onDestinationSelected: (slot) {
+                                    if (slot == 3) {
+                                      if (admin) unawaited(refreshApprovals());
+                                      scaffoldKey.currentState?.openDrawer();
+                                    } else {
+                                      openPage(tabs[slot]);
+                                    }
+                                  },
+                                  destinations: [
+                                    const NavigationDestination(
+                                      icon: Icon(
+                                        Icons.space_dashboard_outlined,
+                                      ),
+                                      selectedIcon: Icon(
+                                        Icons.space_dashboard_rounded,
+                                      ),
+                                      label: 'Overview',
+                                    ),
+                                    NavigationDestination(
+                                      icon: Icon(
+                                        admin
+                                            ? Icons.people_outline
+                                            : Icons.view_week_outlined,
+                                      ),
+                                      selectedIcon: Icon(
+                                        admin
+                                            ? Icons.people_rounded
+                                            : Icons.view_week_rounded,
+                                      ),
+                                      label: admin ? 'Students' : 'Timetable',
+                                    ),
+                                    NavigationDestination(
+                                      icon: Icon(
+                                        admin
+                                            ? Icons.view_week_outlined
+                                            : Icons.school_outlined,
+                                      ),
+                                      selectedIcon: Icon(
+                                        admin
+                                            ? Icons.view_week_rounded
+                                            : Icons.school_rounded,
+                                      ),
+                                      label: admin ? 'Timetable' : 'Subjects',
+                                    ),
+                                    NavigationDestination(
+                                      icon: Badge(
+                                        isLabelVisible: admin && bellCount > 0,
+                                        child: const Icon(
+                                          Icons.grid_view_rounded,
+                                        ),
+                                      ),
+                                      label: 'More',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                        NavigationDestination(
-                          icon: Icon(
-                            admin
-                                ? Icons.people_outline
-                                : Icons.view_week_outlined,
-                          ),
-                          selectedIcon: Icon(
-                            admin
-                                ? Icons.people_rounded
-                                : Icons.view_week_rounded,
-                          ),
-                          label: admin ? 'Students' : 'Timetable',
-                        ),
-                        NavigationDestination(
-                          icon: Icon(
-                            admin
-                                ? Icons.view_week_outlined
-                                : Icons.school_outlined,
-                          ),
-                          selectedIcon: Icon(
-                            admin
-                                ? Icons.view_week_rounded
-                                : Icons.school_rounded,
-                          ),
-                          label: admin ? 'Timetable' : 'Subjects',
-                        ),
-                        NavigationDestination(
-                          icon: Badge(
-                            isLabelVisible: admin && bellCount > 0,
-                            child: const Icon(Icons.grid_view_rounded),
-                          ),
-                          label: 'More',
-                        ),
-                      ],
+                      ),
                     )
                   : null,
             ),

@@ -42,12 +42,12 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>AttendX</title>
-  <meta name="theme-color" content="#102239">
+  <meta name="theme-color" content="#0A84FF">
   <style>
-    body { margin: 0; background: #102239; }
+    body { margin: 0; background: #000000; }
     #attendx-launch {
       position: fixed; inset: 0; z-index: 99; display: grid; place-items: center;
-      background: radial-gradient(ellipse at 76% 20%, #51468a, #191e3b 48%, #102239 90%);
+      background: radial-gradient(ellipse at 70% 18%, #0A2E6E, #060D1F 52%, #000000 95%);
       color: white; text-align: center; font: 16px system-ui, sans-serif;
       padding: 24px; box-sizing: border-box; overflow: auto;
     }
@@ -56,12 +56,12 @@
     #attendx-launch p { margin: 12px 0; }
     #attendx-launch .track { width: min(174px, 100%); margin-inline: auto; height: 4px; background: #ffffff3d; border-radius: 9px; overflow: hidden; }
     #attendx-launch .track::after {
-      content: ''; display: block; width: 38%; height: 100%; background: #b8f4d8;
+      content: ''; display: block; width: 38%; height: 100%; background: #0A84FF;
       border-radius: 9px; animation: attendx-sweep 1.05s ease-in-out infinite alternate;
     }
     #attendx-launch button {
-      color: #102239; background: #ffcd80; border: 0; border-radius: 8px;
-      padding: 10px 15px; font: inherit; font-weight: 700; cursor: pointer;
+      color: #FFFFFF; background: #0A84FF; border: 0; border-radius: 999px;
+      padding: 10px 18px; font: inherit; font-weight: 700; cursor: pointer;
     }
     @keyframes attendx-sweep { to { transform: translateX(164%); } }
     @media (prefers-reduced-motion: reduce) { #attendx-launch .track::after { animation: none; } }

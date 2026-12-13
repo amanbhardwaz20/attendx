@@ -1,41 +1,178 @@
+import 'dart:math' as math;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-const plum = Color(0xff251344);
-const lilac = Color(0xffdac9ff);
-const mint = Color(0xffb8f4d8);
-const peach = Color(0xffffd3b8);
-const rose = Color(0xffffc9db);
+const cobalt = Color(0xff007aff);
+const cobaltBright = Color(0xff0a84ff);
+const obsidian = Color(0xff060d1f);
+const ice = Color(0xffc4e8ff);
+const mint = Color(0xff30d158);
+const peach = Color(0xffff9f0a);
+const rose = Color(0xffff453a);
+const sky = Color(0xff64d2ff);
 
-Duration motion(BuildContext context, [int milliseconds = 260]) => Duration(
+Duration motion(BuildContext context, [int milliseconds = 240]) => Duration(
   milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : milliseconds,
 );
 
-/// Colored surfaces use explicit foreground pairs in both themes.
+/// Apple-calibrated semantic surface and foreground ink pairs.
 (Color, Color) accent(BuildContext context, int tone) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return switch (tone) {
     1 =>
       dark
-          ? (const Color(0xff174136), mint)
-          : (const Color(0xffdef6ea), const Color(0xff145443)),
+          ? (const Color(0xff123220), const Color(0xff34d399))
+          : (const Color(0xffe8faee), const Color(0xff136f38)),
     2 =>
       dark
-          ? (const Color(0xff532c36), rose)
-          : (const Color(0xffffe5ec), const Color(0xff822843)),
+          ? (const Color(0xff3a1618), const Color(0xffff6961))
+          : (const Color(0xffffebea), const Color(0xffb91c1c)),
     3 =>
       dark
-          ? (const Color(0xff493225), peach)
-          : (const Color(0xffffead7), const Color(0xff814118)),
+          ? (const Color(0xff38260e), const Color(0xffffb340))
+          : (const Color(0xfffff4df), const Color(0xffa14a00)),
     4 =>
       dark
-          ? (const Color(0xff243956), const Color(0xffc8e1ff))
-          : (const Color(0xffe3eeff), const Color(0xff284d83)),
+          ? (const Color(0xff1d1c3e), const Color(0xff8e8dff))
+          : (const Color(0xffececff), const Color(0xff3f3ec9)),
     _ =>
       dark
-          ? (const Color(0xff392d59), lilac)
-          : (const Color(0xffebe1ff), const Color(0xff563199)),
+          ? (const Color(0xff112645), const Color(0xff409cff))
+          : (const Color(0xffe8f2ff), const Color(0xff005bbf)),
   };
+}
+
+/// Custom-painted Apple-style squircle tile containing the geometric AX check-monogram.
+class AttendXLogoMark extends StatelessWidget {
+  const AttendXLogoMark({
+    this.size = 38,
+    this.rounded = true,
+    super.key,
+  });
+
+  final double size;
+  final bool rounded;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _LogoMarkPainter(rounded: rounded),
+      ),
+    ),
+  );
+}
+
+class _LogoMarkPainter extends CustomPainter {
+  const _LogoMarkPainter({required this.rounded});
+
+  final bool rounded;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final rect = Offset.zero & Size(s, s);
+    final radius = Radius.circular(rounded ? s * 0.24 : 0);
+    final rrect = RRect.fromRectAndRadius(rect, radius);
+
+    canvas.save();
+    canvas.clipRRect(rrect);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [cobaltBright, Color(0xff005ce6), Color(0xff091b4a)],
+        ).createShader(rect),
+    );
+    canvas.drawCircle(
+      Offset(s * 0.24, s * 0.18),
+      s * 0.45,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: .22),
+            Colors.transparent,
+          ],
+        ).createShader(Rect.fromCircle(center: Offset(s * 0.24, s * 0.18), radius: s * 0.45)),
+    );
+
+    if (rounded) {
+      canvas.drawRRect(
+        rrect.deflate(s * 0.02),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.0, s * 0.025)
+          ..color = Colors.white.withValues(alpha: .24),
+      );
+    }
+
+    Offset pt(double nx, double ny) => Offset(nx * s / 100, ny * s / 100);
+
+    // Subtle orbital arc behind the monogram
+    canvas.drawArc(
+      Rect.fromCircle(center: pt(50, 50), radius: s * 0.34),
+      -math.pi * 0.85,
+      math.pi * 1.1,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.0, s * 0.024)
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: .18),
+    );
+
+    final mainStroke = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.09
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final checkStroke = Paint()
+      ..color = mint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.08
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final secondaryStroke = Paint()
+      ..color = ice
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.09
+      ..strokeCap = StrokeCap.round;
+
+    // Geometric "A" strokes
+    canvas.drawPath(
+      Path()
+        ..moveTo(pt(19, 71).dx, pt(19, 71).dy)
+        ..lineTo(pt(37, 27).dx, pt(37, 27).dy)
+        ..lineTo(pt(45, 47).dx, pt(45, 47).dy),
+      mainStroke,
+    );
+
+    // Emerald checkmark crossbar
+    canvas.drawPath(
+      Path()
+        ..moveTo(pt(26, 56).dx, pt(26, 56).dy)
+        ..lineTo(pt(35, 66).dx, pt(35, 66).dy)
+        ..lineTo(pt(54, 41).dx, pt(54, 41).dy),
+      checkStroke,
+    );
+
+    // Interlocking "X" strokes
+    canvas.drawLine(pt(57, 29), pt(80, 71), secondaryStroke);
+    canvas.drawLine(pt(80, 29), pt(57, 71), mainStroke);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _LogoMarkPainter oldDelegate) =>
+      oldDelegate.rounded != rounded;
 }
 
 class AccentIcon extends StatelessWidget {
@@ -54,27 +191,31 @@ class AccentIcon extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(size * .32),
+        borderRadius: BorderRadius.circular(size * .30),
+        border: Border.all(
+          color: foreground.withValues(alpha: .16),
+          width: 0.8,
+        ),
       ),
-      child: Icon(icon, color: foreground, size: size * .52),
+      child: Icon(icon, color: foreground, size: size * .50),
     );
   }
 }
 
-/// Decorative campus motif. Its interactive counterpart is the real dashboard.
-class CampusArtwork extends StatelessWidget {
-  const CampusArtwork({super.key});
+/// Precision orbital geometric artwork for Apple-inspired hero and launch surfaces.
+class OrbitArtwork extends StatelessWidget {
+  const OrbitArtwork({super.key});
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: RepaintBoundary(
-      child: CustomPaint(painter: const _CampusPainter(), size: Size.infinite),
+      child: CustomPaint(painter: const _OrbitPainter(), size: Size.infinite),
     ),
   );
 }
 
-class _CampusPainter extends CustomPainter {
-  const _CampusPainter();
+class _OrbitPainter extends CustomPainter {
+  const _OrbitPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -82,71 +223,85 @@ class _CampusPainter extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(unit);
-    final line = Paint()
-      ..color = Colors.white.withValues(alpha: .23)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.15;
-    canvas.save();
-    canvas.rotate(-.62);
-    canvas.drawOval(const Rect.fromLTWH(-95, -41, 190, 82), line);
-    canvas.drawOval(const Rect.fromLTWH(-107, -50, 214, 100), line);
-    canvas.restore();
 
-    void tile(
-      Offset center,
-      Size size,
-      double angle,
-      Color color, {
-      bool check = false,
-    }) {
-      canvas.save();
-      canvas.translate(center.dx, center.dy);
-      canvas.rotate(angle);
-      final rect = Offset(-size.width / 2, -size.height / 2) & size;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(15)),
-        Paint()..color = color,
-      );
-      final mark = Paint()
-        ..color = plum
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
-      if (check) {
-        canvas.drawPath(
-          Path()
-            ..moveTo(-11, 1)
-            ..lineTo(-3, 9)
-            ..lineTo(13, -8),
-          mark,
-        );
-      } else {
-        for (var i = 0; i < 3; i++) {
-          final x = (i - 1) * 8.0;
-          canvas.drawLine(Offset(x, 9), Offset(x, 2 - i * 5), mark);
-        }
-      }
-      canvas.restore();
+    // Concentric precision rings
+    final thinRing = Paint()
+      ..color = Colors.white.withValues(alpha: .15)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25;
+    for (final radius in const [44.0, 68.0, 92.0]) {
+      canvas.drawCircle(Offset.zero, radius, thinRing);
     }
 
-    tile(const Offset(-40, 25), const Size(55, 55), -.24, lilac);
-    tile(const Offset(47, -33), const Size(49, 49), .23, peach, check: true);
-    tile(const Offset(7, 1), const Size(64, 64), -.13, mint, check: true);
-    canvas.drawCircle(const Offset(-58, -48), 4, Paint()..color = rose);
-    canvas.drawCircle(const Offset(73, 33), 5, Paint()..color = lilac);
+    // Glowing progress arc
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset.zero, radius: 68),
+      -math.pi * 0.72,
+      math.pi * 1.18,
+      false,
+      Paint()
+        ..color = sky.withValues(alpha: .62)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.2
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Emerald inner attendance arc
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset.zero, radius: 44),
+      -math.pi * 0.35,
+      math.pi * 1.32,
+      false,
+      Paint()
+        ..color = mint.withValues(alpha: .78)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.8
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Frosted center glass medallion
+    canvas.drawCircle(
+      Offset.zero,
+      25,
+      Paint()..color = Colors.white.withValues(alpha: .14),
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      25,
+      Paint()
+        ..color = Colors.white.withValues(alpha: .35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(-8, 1)
+        ..lineTo(-2, 7)
+        ..lineTo(9, -6),
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.6
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    // Accent orbital nodes
+    canvas.drawCircle(const Offset(53, -43), 4.5, Paint()..color = sky);
+    canvas.drawCircle(const Offset(-61, 29), 4, Paint()..color = mint);
+    canvas.drawCircle(const Offset(26, 88), 3, Paint()..color = ice);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _CampusPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _OrbitPainter oldDelegate) => false;
 }
 
 class GradientPanel extends StatelessWidget {
   const GradientPanel({
     required this.child,
     this.padding = const EdgeInsets.all(22),
-    this.colors = const [plum, Color(0xff5b3093)],
+    this.colors = const [Color(0xff081d47), Color(0xff0051d5)],
     super.key,
   });
 
@@ -162,7 +317,11 @@ class GradientPanel extends StatelessWidget {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
-      borderRadius: BorderRadius.circular(27),
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(
+        color: Colors.white.withValues(alpha: .14),
+        width: 0.9,
+      ),
     ),
     child: Padding(padding: padding, child: child),
   );
@@ -189,32 +348,37 @@ class WorkspaceHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = admin ? sky : mint;
+    final pillColor = admin ? sky : mint;
     return MotionEntrance(
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(25),
+        borderRadius: BorderRadius.circular(24),
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: admin
-                  ? const [midnight, Color(0xff254966)]
-                  : const [plum, Color(0xff554098)],
+                  ? const [Color(0xff071124), Color(0xff112d5e)]
+                  : const [Color(0xff071b42), Color(0xff0051d5)],
             ),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: .16),
+              width: 0.9,
+            ),
+            borderRadius: BorderRadius.circular(24),
           ),
           child: LayoutBuilder(
             builder: (context, box) => Stack(
               children: [
                 PositionedDirectional(
-                  end: box.maxWidth >= 500 ? 34 : -20,
-                  bottom: 6,
+                  end: box.maxWidth >= 500 ? 28 : -26,
+                  bottom: -6,
                   child: Opacity(
-                    opacity: box.maxWidth >= 500 ? 1 : .37,
+                    opacity: box.maxWidth >= 500 ? .95 : .32,
                     child: const SizedBox(
-                      width: 154,
-                      height: 135,
-                      child: CampusArtwork(),
+                      width: 158,
+                      height: 158,
+                      child: OrbitArtwork(),
                     ),
                   ),
                 ),
@@ -222,39 +386,82 @@ class WorkspaceHero extends StatelessWidget {
                   padding: EdgeInsetsDirectional.fromSTEB(
                     22,
                     22,
-                    box.maxWidth >= 500 ? 192 : 22,
+                    box.maxWidth >= 500 ? 196 : 22,
                     22,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        date,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: color,
-                          fontWeight: FontWeight.w700,
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .12),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: .18),
+                            width: 0.7,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 5,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: pillColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Flexible(
+                                child: Text(
+                                  date,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: Colors.white.withValues(alpha: .92),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       Semantics(
                         header: true,
                         child: Text(
                           title,
                           style: theme.textTheme.headlineMedium?.copyWith(
                             color: Colors.white,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.9,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 13),
+                      const SizedBox(height: 15),
                       FilledButton.icon(
                         onPressed: onAction,
                         style: FilledButton.styleFrom(
-                          backgroundColor: color,
-                          foregroundColor: midnight,
+                          backgroundColor: Colors.white,
+                          foregroundColor: obsidian,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 11,
+                          ),
                         ),
-                        icon: Icon(actionIcon),
-                        label: Text(actionLabel),
+                        icon: Icon(actionIcon, size: 19),
+                        label: Text(
+                          actionLabel,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ],
                   ),
@@ -276,37 +483,33 @@ class MotionEntrance extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
-    duration: motion(context, 400),
+    duration: motion(context, 360),
     curve: Curves.easeOutCubic,
     child: child,
     builder: (context, value, child) => Opacity(
       opacity: value,
       child: Transform.translate(
-        offset: Offset(0, (1 - value) * 10),
+        offset: Offset(0, (1 - value) * 8),
         child: child,
       ),
     ),
   );
 }
 
-const midnight = Color(0xff102239);
-const amber = Color(0xffffcd80);
-const sky = Color(0xffa5e7ff);
-
 enum LoadingScene {
-  startup('Getting AttendX ready', Icons.bolt_rounded, 3),
+  startup('Getting AttendX ready', Icons.verified_outlined, 0),
   workspace('Opening your workspace', Icons.lock_open_rounded, 4),
-  overview('Loading your overview', Icons.space_dashboard_outlined, 4),
-  timetable('Loading the timetable', Icons.view_week_outlined, 3),
+  overview('Loading your overview', Icons.space_dashboard_outlined, 0),
+  timetable('Loading the timetable', Icons.calendar_view_week_outlined, 4),
   subjects('Loading subjects', Icons.school_outlined, 0),
   records('Loading attendance records', Icons.fact_check_outlined, 1),
   exams('Loading exams', Icons.event_note_outlined, 3),
   reports('Preparing attendance reports', Icons.query_stats_outlined, 4),
   inbox('Opening your inbox', Icons.inbox_outlined, 2),
   people('Loading students', Icons.people_outline, 0),
-  recap('Loading your semester recap', Icons.auto_awesome_outlined, 2),
+  recap('Loading your semester recap', Icons.auto_awesome_outlined, 4),
   backup('Checking backup and restore', Icons.shield_outlined, 1),
-  settings('Loading settings', Icons.settings_outlined, 4);
+  settings('Loading settings', Icons.settings_outlined, 0);
 
   const LoadingScene(this.label, this.icon, this.tone);
 
@@ -338,13 +541,13 @@ class AttendxLoading extends StatelessWidget {
     final launch = scene.isLaunch;
     final (tint, ink) = accent(context, scene.tone);
     final foreground = launch ? Colors.white : colors.onSurface;
-    final progressColor = launch ? mint : ink;
+    final progressColor = launch ? cobaltBright : ink;
     final progress = LinearProgressIndicator(
       value: reduced ? .32 : null,
-      backgroundColor: launch ? Colors.white24 : tint,
+      backgroundColor: launch ? Colors.white12 : tint,
       color: progressColor,
       minHeight: 4,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(99),
     );
     final header = Column(
       mainAxisSize: MainAxisSize.min,
@@ -354,22 +557,28 @@ class AttendxLoading extends StatelessWidget {
       children: [
         if (launch) ...[
           SizedBox(
-            height: 107,
+            height: 112,
             child: Stack(
               alignment: Alignment.center,
               children: [
-                const SizedBox(width: 191, height: 110, child: CampusArtwork()),
+                const SizedBox(width: 196, height: 112, child: OrbitArtwork()),
                 MotionEntrance(
-                  child: Container(
-                    width: 55,
-                    height: 55,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [mint, sky]),
-                      border: Border.all(color: Colors.white54),
-                      borderRadius: BorderRadius.circular(19),
-                    ),
-                    child: Icon(scene.icon, color: midnight, size: 28),
-                  ),
+                  child: scene == LoadingScene.startup
+                      ? const AttendXLogoMark(size: 62)
+                      : Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [cobaltBright, Color(0xff0051d5)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            border: Border.all(color: Colors.white38),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Icon(scene.icon, color: Colors.white, size: 28),
+                        ),
                 ),
               ],
             ),
@@ -380,7 +589,8 @@ class AttendxLoading extends StatelessWidget {
             textAlign: TextAlign.center,
             style: theme.textTheme.headlineMedium?.copyWith(
               color: foreground,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.9,
             ),
           ),
           const SizedBox(height: 8),
@@ -393,7 +603,7 @@ class AttendxLoading extends StatelessWidget {
           textAlign: launch ? TextAlign.center : TextAlign.start,
           style:
               (launch ? theme.textTheme.bodyLarge : theme.textTheme.titleMedium)
-                  ?.copyWith(color: foreground, fontWeight: FontWeight.w700),
+                  ?.copyWith(color: foreground, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 15),
         if (launch) SizedBox(width: 174, child: progress) else progress,
@@ -408,14 +618,9 @@ class AttendxLoading extends StatelessWidget {
         else
           DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  colors.surface,
-                  Color.alphaBlend(tint.withValues(alpha: .42), colors.surface),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(21),
-              border: Border.all(color: colors.outlineVariant),
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: colors.outlineVariant, width: 0.8),
             ),
             child: Padding(padding: const EdgeInsets.all(18), child: header),
           ),
@@ -435,7 +640,7 @@ class AttendxLoading extends StatelessWidget {
       ),
     );
     return Material(
-      color: launch ? midnight : Colors.transparent,
+      color: launch ? Colors.black : Colors.transparent,
       child: Semantics(
         liveRegion: true,
         label: title,
@@ -444,9 +649,13 @@ class AttendxLoading extends StatelessWidget {
               ? DecoratedBox(
                   decoration: const BoxDecoration(
                     gradient: RadialGradient(
-                      radius: 1.1,
-                      center: Alignment(.48, -.6),
-                      colors: [Color(0xff51468a), Color(0xff191e3b), midnight],
+                      radius: 1.15,
+                      center: Alignment(.42, -.55),
+                      colors: [
+                        Color(0xff0b2f6e),
+                        Color(0xff050c1a),
+                        Colors.black,
+                      ],
                     ),
                   ),
                   child: SafeArea(child: Center(child: content)),
@@ -472,7 +681,7 @@ class _SectionPlaceholders extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         color: color ?? base,
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(14),
       ),
     );
     Widget row({double lead = 37}) => Padding(
@@ -593,11 +802,15 @@ class TimelineMarker extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 11,
-          height: 11,
+          width: 10,
+          height: 10,
           decoration: BoxDecoration(
             color: colors.primary,
             shape: BoxShape.circle,
+            border: Border.all(
+              color: colors.primary.withValues(alpha: .28),
+              width: 3,
+            ),
           ),
         ),
         const SizedBox(width: 9),

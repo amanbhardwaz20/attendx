@@ -3,8 +3,8 @@
     "short_name": "AttendX",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#102239",
-    "theme_color": "#102239",
+    "background_color": "#060D1F",
+    "theme_color": "#0A84FF",
     "description": "College attendance for students and administrators.",
     "prefer_related_applications": false,
     "icons": [

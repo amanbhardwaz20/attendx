@@ -1,7 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="100dp" android:height="100dp"
-    android:viewportWidth="100" android:viewportHeight="100">
-    <path android:fillColor="#FFCD80"
-        android:pathData="M52,24 L32,55 L47,55 L43,76 L69,44 L54,44 Z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Subtle Cobalt Squircle Tile -->
+    <path
+        android:fillColor="#0A84FF"
+        android:pathData="M24,14 H76 A10,10 0 0 1 86,24 V76 A10,10 0 0 1 76,86 H24 A10,10 0 0 1 14,76 V24 A10,10 0 0 1 24,14 Z" />
+    <!-- Geometric A Strokes -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M26,66 L40,32 L46,47" />
+    <!-- Emerald Checkmark Crossbar -->
+    <path
+        android:strokeColor="#30D158"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M31,55 L38,63 L54,43" />
+    <!-- Interlocking X Strokes -->
+    <path
+        android:strokeColor="#C4E8FF"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:pathData="M56,34 L74,66" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:pathData="M74,34 L56,66" />
 </vector>

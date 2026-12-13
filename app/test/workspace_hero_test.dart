@@ -41,4 +41,35 @@ void main() {
     await tester.tap(find.text('Weekly timetable'));
     expect(opened, isTrue);
   });
+
+  testWidgets('redesigned AX BrandMark and Apple theme tokens render cleanly', (
+    tester,
+  ) async {
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      final theme = attendxTheme(brightness);
+      expect(
+        theme.scaffoldBackgroundColor,
+        brightness == Brightness.light
+            ? const Color(0xfff2f2f7)
+            : const Color(0xff000000),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const Scaffold(
+            body: Column(
+              children: [
+                BrandMark(),
+                SizedBox(height: 12),
+                Metric('Overall', '84.5%', Icons.verified_outlined, tone: 1),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('AttendX'), findsOneWidget);
+      expect(find.text('84.5%'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
 }

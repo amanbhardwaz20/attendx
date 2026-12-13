@@ -19,10 +19,10 @@ class _SemesterRecapState extends State<SemesterRecap> {
   String? selected;
   int slide = 0;
   static const colors = [
-    [plum, Color(0xff5b3093)],
-    [Color(0xff173b3c), Color(0xff246657)],
-    [Color(0xff502345), Color(0xff813153)],
-    [Color(0xff224578), Color(0xff385898)],
+    [Color(0xff071b42), Color(0xff0051d5)],
+    [Color(0xff0c332d), Color(0xff147a5e)],
+    [Color(0xff1a1f3d), Color(0xff3c42a3)],
+    [Color(0xff132238), Color(0xff234b7a)],
   ];
 
   @override

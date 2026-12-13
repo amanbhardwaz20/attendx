@@ -1992,12 +1992,12 @@ class _AttendanceHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final progress = tally.percentage;
     final ringColor = progress == null
-        ? lilac
+        ? ice
         : progress * 100 >= target
         ? mint
         : peach;
     return GradientPanel(
-      colors: const [Color(0xff174553), Color(0xff176452)],
+      colors: const [Color(0xff071f47), Color(0xff005ce6)],
       child: Row(
         children: [
           Expanded(
@@ -2007,7 +2007,7 @@ class _AttendanceHero extends StatelessWidget {
                 Text(
                   label,
                   style: const TextStyle(
-                    color: Color(0xffe1f8f1),
+                    color: ice,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
