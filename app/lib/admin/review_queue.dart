@@ -14,11 +14,19 @@ class ReviewQueue {
   int get corrections => db.number(data, 'corrections');
   int get password => db.number(data, 'password');
   int get placement => db.number(data, 'placement');
-  int get support => corrections + db.number(data, 'support');
+  int get deletions => db.number(data, 'deletions');
+  int get support => corrections + db.number(data, 'support') + deletions;
   int get total => registrations + support;
 }
 
-enum ReviewSection { registrations, attendance, password, placement, support }
+enum ReviewSection {
+  registrations,
+  attendance,
+  password,
+  placement,
+  deletions,
+  support,
+}
 
 class ReviewLinks extends StatelessWidget {
   const ReviewLinks({
@@ -59,6 +67,12 @@ class ReviewLinks extends StatelessWidget {
         Icons.swap_horiz_rounded,
         queue.placement,
       ),
+      (
+        ReviewSection.deletions,
+        'Account deletions',
+        Icons.delete_forever_outlined,
+        queue.deletions,
+      ),
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -66,7 +80,7 @@ class ReviewLinks extends StatelessWidget {
         for (final (section, title, icon, count) in sections)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: AccentIcon(icon, tone: section.index),
+            leading: AccentIcon(icon, tone: section.index % 5),
             title: Text(title),
             subtitle: available ? Text('$count pending') : null,
             trailing: const Icon(Icons.chevron_right_rounded),

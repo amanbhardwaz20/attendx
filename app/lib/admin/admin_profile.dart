@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/data.dart' as db;
 import '../core/design.dart';
+import '../core/legal_support.dart';
 import 'admin_mfa.dart';
 import 'password_guard.dart';
 
@@ -289,6 +290,40 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
                 ),
               ],
             ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const PageTitle('Legal & compliance'),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const TermsConditionsPage(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.gavel_outlined),
+                    label: const Text('Terms & Conditions'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const PrivacyPolicyPage(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.privacy_tip_outlined),
+                    label: const Text('Privacy Policy'),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ],

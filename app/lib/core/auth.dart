@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data.dart' as db;
 import 'design.dart';
+import 'legal_support.dart';
 
 const _configuredRecoveryUrl = String.fromEnvironment('AUTH_REDIRECT_URL');
 String get adminRecoveryUrl => _configuredRecoveryUrl.isNotEmpty
@@ -45,6 +46,7 @@ class _AuthPageState extends State<AuthPage> {
       : AuthMode.student;
   List<db.Row> branches = [], groups = [];
   String? branch, group;
+  int semesterNo = 1;
   late String? message = widget.passwordWasReset
       ? 'Password changed. Sign in with your new password.'
       : null;
@@ -83,7 +85,7 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
-  int get waitSeconds => mode != AuthMode.forgot
+  int get waitSeconds => mode != AuthMode.forgot && mode != AuthMode.studentForgot
       ? 0
       : ((retryAt?.difference(DateTime.now()).inMilliseconds ?? 0) / 1000)
             .ceil()
@@ -102,7 +104,10 @@ class _AuthPageState extends State<AuthPage> {
   db.Row suggestion = const {};
   bool branchEdited = false, groupEdited = false;
   bool busy = false, loading = false, obscure = true;
+  bool acceptedLegal = false, legalError = false;
   late bool success = widget.passwordWasReset;
+  bool get needsLegalConsent =>
+      mode == AuthMode.student || mode == AuthMode.register;
   static final idPattern = RegExp(r'^[A-Z0-9][A-Z0-9/_-]{1,39}$');
   static final emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
@@ -131,10 +136,12 @@ class _AuthPageState extends State<AuthPage> {
       refreshCountdown();
       message = null;
       success = false;
+      legalError = false;
       obscure = true;
       if (next == AuthMode.register) {
         branchEdited = false;
         groupEdited = false;
+        semesterNo = 1;
       }
     });
     if (next == AuthMode.register) {
@@ -209,8 +216,10 @@ class _AuthPageState extends State<AuthPage> {
         'password': password.text,
         if (action == 'register') ...{
           'full_name': name.text.trim(),
+          'email': email.text.trim().toLowerCase(),
           'branch_id': branch,
           'lab_group_id': group,
+          'semester_no': semesterNo,
         },
       },
     );
@@ -218,7 +227,13 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   Future<void> submit() async {
-    if (busy || waitSeconds > 0 || !form.currentState!.validate()) return;
+    if (busy || waitSeconds > 0) return;
+    final valid = form.currentState!.validate();
+    if (needsLegalConsent && !acceptedLegal) {
+      setState(() => legalError = true);
+      return;
+    }
+    if (!valid) return;
     setState(() {
       busy = true;
       message = null;
@@ -252,15 +267,18 @@ class _AuthPageState extends State<AuthPage> {
             });
           }
         case AuthMode.studentForgot:
-          final requestedId = enrollment.text.trim();
-          await studentRequest('forgot');
+          await auth.resetPasswordForEmail(
+            email.text.trim(),
+            redirectTo: adminRecoveryUrl,
+          );
+          retryAt = DateTime.now().add(const Duration(seconds: 60));
+          unawaited(rememberCooldown());
+          if (mounted) refreshCountdown();
           if (mounted) {
-            select(AuthMode.student);
-            enrollment.text = requestedId;
             setState(() {
               success = true;
               message =
-                  'If this college ID is eligible, the administrator received your request. Contact them for the temporary password.';
+                  'If this email is registered, a password reset link has been sent. Open the link in your email to set a new password.';
             });
           }
         case AuthMode.forgot:
@@ -288,7 +306,8 @@ class _AuthPageState extends State<AuthPage> {
       }
     } on AuthException catch (error) {
       if (!mounted) return;
-      if (mode == AuthMode.forgot && isResetLimit(error)) {
+      if ((mode == AuthMode.forgot || mode == AuthMode.studentForgot) &&
+          isResetLimit(error)) {
         retryAt = DateTime.now().add(const Duration(seconds: 60));
         unawaited(rememberCooldown());
         refreshCountdown();
@@ -390,13 +409,13 @@ class _AuthPageState extends State<AuthPage> {
       ),
       AuthMode.register => (
         'Request student access',
-        'Enter your college details. An administrator will review your application.',
+        'Enter your college details and email. An administrator will review your application.',
         'Submit application',
       ),
       AuthMode.studentForgot => (
-        'Forgot your password?',
-        'Send a request to your college administrator using your college ID.',
-        'Request temporary password',
+        'Forgot password',
+        'Enter your registered email to receive a password reset link.',
+        'Send reset link',
       ),
       AuthMode.forgot => (
         'Reset admin password',
@@ -458,9 +477,7 @@ class _AuthPageState extends State<AuthPage> {
                       : null,
                   autofill: AutofillHints.name,
                 ),
-              if (mode == AuthMode.student ||
-                  mode == AuthMode.register ||
-                  mode == AuthMode.studentForgot)
+              if (mode == AuthMode.student || mode == AuthMode.register)
                 field(
                   enrollment,
                   'College ID',
@@ -468,14 +485,17 @@ class _AuthPageState extends State<AuthPage> {
                       ? null
                       : 'Enter a valid college ID',
                   autofill: AutofillHints.username,
-                  changed: mode == AuthMode.studentForgot
-                      ? null
-                      : lookupPlacement,
+                  changed: lookupPlacement,
                 ),
-              if (mode == AuthMode.admin || mode == AuthMode.forgot)
+              if (mode == AuthMode.admin ||
+                  mode == AuthMode.forgot ||
+                  mode == AuthMode.register ||
+                  mode == AuthMode.studentForgot)
                 field(
                   email,
-                  'Admin email',
+                  mode == AuthMode.admin || mode == AuthMode.forgot
+                      ? 'Admin email'
+                      : 'Registered email',
                   (text) => emailPattern.hasMatch(text.trim())
                       ? null
                       : 'Enter a valid email',
@@ -528,6 +548,21 @@ class _AuthPageState extends State<AuthPage> {
                     groupEdited = true;
                   }),
                 ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: DropdownButtonFormField<int>(
+                    key: ValueKey('Semester-$semesterNo'),
+                    initialValue: semesterNo,
+                    decoration: const InputDecoration(labelText: 'Semester'),
+                    items: [
+                      for (var n = 1; n <= 8; n++)
+                        DropdownMenuItem(value: n, child: Text('Semester $n')),
+                    ],
+                    onChanged: busy
+                        ? null
+                        : (value) => setState(() => semesterNo = value ?? 1),
+                  ),
+                ),
               ],
               if (mode != AuthMode.forgot && mode != AuthMode.studentForgot)
                 field(
@@ -559,6 +594,27 @@ class _AuthPageState extends State<AuthPage> {
                       text == password.text ? null : 'Passwords must match',
                   secret: true,
                 ),
+              if (needsLegalConsent) ...[
+                LegalConsentCheckbox(
+                  value: acceptedLegal,
+                  showError: legalError,
+                  onChanged: (checked) => setState(() {
+                    acceptedLegal = checked;
+                    if (checked) legalError = false;
+                  }),
+                  onOpenTerms: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TermsConditionsPage(),
+                    ),
+                  ),
+                  onOpenPrivacy: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PrivacyPolicyPage(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               if (message != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),

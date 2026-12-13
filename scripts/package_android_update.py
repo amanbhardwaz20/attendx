@@ -14,7 +14,7 @@ CHUNK_BYTES = 2 * 1024 * 1024
 MAX_UPDATE_BYTES = 150_000_000
 MAX_PAGES_ASSET = 25 * 1024 * 1024
 SIGNER = re.compile(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-f]+)")
-BADGING = re.compile(r"^package: name='in\.attendx\.attendx' versionCode='(\d+)' versionName='([^']+)'", re.M)
+BADGING = re.compile(r"^package: name='com\.attendx\.app' versionCode='(\d+)' versionName='([^']+)'", re.M)
 
 
 def android_metadata(apk, aapt, apksigner):
@@ -25,7 +25,7 @@ def android_metadata(apk, aapt, apksigner):
     badging = subprocess.check_output([aapt, "dump", "badging", str(apk)], text=True)
     package = BADGING.search(badging)
     if package is None:
-        raise ValueError("The APK package must be in.attendx.attendx")
+        raise ValueError("The APK package must be com.attendx.app")
     return int(package[1]), package[2], signers
 
 

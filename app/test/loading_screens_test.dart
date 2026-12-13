@@ -14,7 +14,7 @@ void main() {
     final request = Completer<String>();
     await tester.pumpWidget(
       MaterialApp(
-        theme: attendxTheme(Brightness.light),
+        theme: attendxTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
@@ -58,7 +58,7 @@ void main() {
     ]) {
       await tester.pumpWidget(
         MaterialApp(
-          theme: attendxTheme(Brightness.dark),
+          theme: attendxTheme(),
           home: Scaffold(body: AttendxLoading(scene)),
         ),
       );

@@ -11,7 +11,21 @@ select set_config('attendx.planning_ece',(select id::text from public.branches w
 select set_config('attendx.planning_it',(select id::text from public.branches where name='IT'),true);
 select set_config('attendx.planning_lg5',(select id::text from public.lab_groups where name='LG5'),true);
 select set_config('attendx.planning_lg6',(select id::text from public.lab_groups where name='LG6'),true);
-select set_config('attendx.planning_date',((now() at time zone 'Asia/Kolkata')::date+3)::text,true);
+select set_config(
+ 'attendx.planning_date',
+ (
+  select min(d)::text
+  from generate_series(
+   (now() at time zone 'Asia/Kolkata')::date + 3,
+   (now() at time zone 'Asia/Kolkata')::date + 14,
+   interval '1 day'
+  ) g(d)
+  where extract(isodow from d) <> 7
+    and extract(isodow from d + interval '1 day') <> 7
+    and not exists(select 1 from public.official_holidays h where h.active and h.holiday_date in (d::date, (d + interval '1 day')::date))
+ ),
+ true
+);
 insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values
  (pg_temp.id('owner'),'owner@example.edu','{}',now());
 insert into public.profiles(id,full_name,email,role,status) values

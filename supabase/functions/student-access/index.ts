@@ -31,6 +31,7 @@ async function service(path: string, body: Record<string, unknown>, method = "PO
 async function rpc(path: string, body: Record<string, unknown>) {
   const result = await service(`/rest/v1/rpc/${path}`, body);
   if (!result.ok) throw new Error("Student access database request failed");
+  if (result.status === 204) return null;
   return await result.json();
 }
 
@@ -91,10 +92,7 @@ Deno.serve(async (req) => {
     const validNewPassword = password.length >= 6 && encoder.encode(password).length <= 72;
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
     if (action === "forgot") {
-      if (!collegeId.test(id)) return answer(400, { message: "Enter a valid college ID." });
-      if (!await allow("register", `recovery-ip:${ip}`)) return answer(429, { message: "Too many requests. Try again later." });
-      await rpc("request_student_password_reset", { college_id: id });
-      return answer(200, { submitted: true });
+      return answer(400, { message: "Use your registered email to receive a password reset link." });
     }
     if (action === "reset_student") {
       const target = input.student_id;
@@ -156,25 +154,32 @@ Deno.serve(async (req) => {
       const name = typeof input.full_name === "string" ? input.full_name.trim() : "";
       const branch = input.branch_id;
       const group = input.lab_group_id;
-      if (name.length < 2 || name.length > 120 || typeof branch !== "string" || !uuid.test(branch) ||
-          typeof group !== "string" || !uuid.test(group) || !validNewPassword) {
-        return answer(400, { message: "Check your name, branch and lab group. Use a password of at least 6 characters and at most 72 bytes." });
+      const semRaw = input.semester_no;
+      const semNo = semRaw === undefined || semRaw === null
+        ? 1
+        : typeof semRaw === "number" && Number.isInteger(semRaw)
+        ? semRaw
+        : Number.parseInt(String(semRaw), 10);
+      if (!Number.isInteger(semNo) || semNo < 1 || semNo > 8) {
+        return answer(400, { message: "Choose a semester between 1 and 8." });
       }
-      const internalId = crypto.randomUUID().replaceAll("-", "");
-      const registrationEmail = `student-${internalId}@id.attendx.invalid`;
+      if (name.length < 2 || name.length > 120 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+          typeof branch !== "string" || !uuid.test(branch) || typeof group !== "string" || !uuid.test(group) || !validNewPassword) {
+        return answer(400, { message: "Check your name, email, branch, lab group and semester. Use a password of at least 6 characters and at most 72 bytes." });
+      }
       const reservation = await service("/rest/v1/rpc/reserve_student_registration", {
-        registration_email: registrationEmail,
+        registration_email: email,
       });
       if (!reservation.ok) {
         console.warn("Student registration reservation failed", reservation.status);
-        return answer(503, { message: "Student registration is temporarily unavailable. Please contact your college administrator." });
+        return answer(503, { message: "Student registration is temporarily unavailable. Please try again later." });
       }
       const result = await service("/auth/v1/admin/users", {
-        email: registrationEmail,
+        email,
         password,
         email_confirm: true,
         app_metadata: { attendx_student: true },
-        user_metadata: { full_name: name, enrollment: id, branch_id: branch, lab_group_id: group },
+        user_metadata: { full_name: name, enrollment: id, branch_id: branch, lab_group_id: group, semester_no: semNo },
       });
       if (!result.ok) {
         const rejection = await result.json().catch(() => null);

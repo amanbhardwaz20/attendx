@@ -26,6 +26,7 @@ let temporary = false;
 let upstream = [];
 let reservedEmail;
 let registrationError;
+let recoveryError;
 globalThis.fetch = async (input, options) => {
   const path = new URL(input).pathname;
   const body = options.body ? JSON.parse(options.body) : {};
@@ -37,12 +38,12 @@ globalThis.fetch = async (input, options) => {
       return Response.json(true);
     case '/rest/v1/rpc/reserve_student_registration':
       assert.equal(options.headers.apikey, secret);
-      assert.match(body.registration_email, /^student-[a-f0-9]{32}@id\.attendx\.invalid$/);
+      assert.equal(body.registration_email, 'student@example.edu');
       reservedEmail = body.registration_email;
       return new Response(null, { status: 204 });
     case '/auth/v1/admin/users':
       assert.equal(options.headers.apikey, secret);
-      assert.match(body.email, /^student-[a-f0-9]{32}@id\.attendx\.invalid$/);
+      assert.equal(body.email, 'student@example.edu');
       assert.equal(body.email, reservedEmail);
       assert.equal(body.email_confirm, true);
       assert.deepEqual(body.app_metadata, { attendx_student: true });
@@ -68,10 +69,11 @@ globalThis.fetch = async (input, options) => {
       assert.equal(options.headers.Authorization,'Bearer admin-fixture');
       assert.equal(body.student_key,applicant);
       return new Response(null,{status:204});
-    case '/rest/v1/rpc/request_student_password_reset':
+    case '/rest/v1/rpc/student_direct_password_reset_target':
       assert.equal(body.college_id,enrollment);
       assert.equal(options.headers.apikey,secret);
-      return Response.json(null);
+      if (recoveryError) return recoveryError;
+      return Response.json(applicant);
     case '/rest/v1/rpc/current_student_password_target':
       return options.headers.Authorization==='Bearer student-fixture'
         ? Response.json({id:applicant,email:approvedEmail,temporary})
@@ -107,7 +109,7 @@ function request(body, jwt) {
 }
 
 const registration = {
-  action: 'register', college_id: enrollment.toLowerCase(), password,
+  action: 'register', college_id: enrollment.toLowerCase(), email: 'student@example.edu', password,
   full_name: 'Example Student', branch_id: applicant, lab_group_id: applicant,
 };
 
@@ -165,12 +167,11 @@ test('admin password reset requires permission before using the server key', asy
 });
 
 
-test('student recovery request returns a generic acknowledgement without changing a password',async()=>{
-  upstream=[];
-  const result=await request({action:'forgot',college_id:enrollment});
-  assert.equal(result.status,200);
-  assert.deepEqual(await result.json(),{submitted:true});
-  assert.deepEqual(upstream,['/rest/v1/rpc/allow_student_auth','/rest/v1/rpc/request_student_password_reset']);
+test('student forgot endpoint rejects direct overwrite in favor of email reset link', async () => {
+  upstream = [];
+  const result = await request({ action: 'forgot', college_id: enrollment, password: 'updated-test-password' });
+  assert.equal(result.status, 400);
+  assert.deepEqual(upstream, []);
 });
 
 test('temporary sign-in can change its own password without knowing a previous password',async()=>{

@@ -38,8 +38,8 @@ const adminDestinations = [
   (label: 'Attendance', icon: Icons.fact_check_outlined),
   (label: 'Holidays', icon: Icons.event_available_outlined),
   (label: 'Cancellations', icon: Icons.event_busy_outlined),
-  (label: 'Announcements', icon: Icons.campaign_outlined),
-  (label: 'Notifications', icon: Icons.notifications_none),
+  (label: 'Holidays', icon: Icons.campaign_outlined),
+  (label: 'Notices', icon: Icons.notifications_none),
   (label: 'Reports', icon: Icons.summarize_outlined),
   (label: 'Analytics', icon: Icons.query_stats_outlined),
   (label: 'Audit log', icon: Icons.history_outlined),
@@ -267,29 +267,26 @@ class _AdminPageState extends State<AdminPage> {
       case 10:
       case 12:
       case 13:
+        final showHolidays = index == 10 || index == 12;
         final result = await Future.wait([
           repo.list(
-            switch (index) {
-              10 => 'college_events',
-              12 => 'announcements',
-              _ => 'notifications',
-            },
-            order: index == 10 ? 'event_date' : 'created_at',
+            showHolidays ? 'college_events' : 'notifications',
+            order: showHolidays ? 'event_date' : 'created_at',
             descending: true,
             max: recordLimit,
-            select: index == 10
+            select: showHolidays
                 ? '*,event_branches(branch_id),event_lab_groups(lab_group_id)'
-                : index == 12
-                ? '*,announcement_targets(branch_id,lab_group_id)'
                 : '*,profiles(full_name)',
           ),
           repo.list('branches', order: 'name'),
           repo.list('lab_groups', order: 'name'),
+          if (showHolidays) repo.list('official_holidays', order: 'holiday_date'),
         ]);
         return _AdminData(
           items: db.rows(result[0]),
           branches: db.rows(result[1]),
           groups: db.rows(result[2]),
+          rules: showHolidays ? db.rows(result[3]) : const [],
         );
       case 14:
       case 15:
@@ -351,6 +348,7 @@ class _AdminPageState extends State<AdminPage> {
         return _AdminData(
           items: db.rows(dashboard['support']),
           rules: db.rows(dashboard['attendance']),
+          deletionRequests: db.rows(dashboard['deletions']),
         );
       case 20:
         final status = db.record(await repo.call('admin_recovery_dashboard'));
@@ -473,6 +471,7 @@ class _AdminPageState extends State<AdminPage> {
         'admin_decide',
         'admin_review_support',
         'admin_review_attendance',
+        'admin_review_deletion',
       }.contains(rpc)) {
         widget.onQueueChanged();
       }
@@ -1833,7 +1832,7 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Widget communications(_AdminData data) {
-    final holiday = index == 10;
+    final holiday = index == 10 || index == 12;
     final visible = holiday && holidayDay != null
         ? data.items.where((event) => event['event_date'] == holidayDay)
         : data.items;
@@ -1887,6 +1886,28 @@ class _AdminPageState extends State<AdminPage> {
               ),
             ),
         ],
+        if (holiday && data.rules.isNotEmpty) ...[
+          const PageTitle(
+            'Upcoming Holidays',
+            subtitle: 'Sundays and scheduled holidays are excluded automatically',
+          ),
+          Panel(
+            padding: 13,
+            child: Column(
+              children: [
+                for (final row in data.rules.take(10))
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.celebration_outlined),
+                    title: Text(db.value(row, 'title')),
+                    subtitle: Text(db.displayDay(db.value(row, 'holiday_date'))),
+                    trailing: StatusTag(row['active'] == true ? 'active' : 'inactive'),
+                  ),
+              ],
+            ),
+          ),
+        ],
         if (visible.isEmpty) const EmptyMessage('No records match this view.'),
         for (final row in visible)
           Panel(
@@ -1897,7 +1918,7 @@ class _AdminPageState extends State<AdminPage> {
               subtitle: Text(
                 holiday
                     ? '${db.displayDay(db.value(row, 'event_date'))} · ${audience(row, data)}\n${db.value(row, 'description')}'
-                    : '${db.value(row, 'body')}\n${index == 12 ? audience(row, data) : ((row['profiles'] as Map?)?['full_name'] ?? '')}',
+                    : '${db.value(row, 'body')}\n${(row['profiles'] as Map?)?['full_name'] ?? ''}',
               ),
               trailing:
                   holiday && row['weekly'] == true && row['active'] == true
@@ -2049,33 +2070,29 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   String audience(db.Row row, _AdminData data) {
-    final targets = db.rows(row['announcement_targets']);
-    if (row['college_wide'] == true ||
-        targets.any(
-          (row) => row['branch_id'] == null && row['lab_group_id'] == null,
-        )) {
+    if (row['college_wide'] == true) {
       return 'All students';
     }
     final branches = names(data.branches);
     final groups = names(data.groups);
     return [
-      for (final target in [...targets, ...db.rows(row['event_branches'])])
+      for (final target in db.rows(row['event_branches']))
         if (branches[target['branch_id']] != null)
           branches[target['branch_id']]!,
-      for (final target in [...targets, ...db.rows(row['event_lab_groups'])])
+      for (final target in db.rows(row['event_lab_groups']))
         if (groups[target['lab_group_id']] != null)
           groups[target['lab_group_id']]!,
     ].join(', ');
   }
 
   Future<void> publish(_AdminData data) async {
-    final holiday = index == 10;
+    final holiday = index == 10 || index == 12;
     final allKey = holiday ? 'college_wide' : 'everyone';
     final payload = await editFields(
       context,
-      holiday ? 'Add holiday' : 'Publish message',
+      holiday ? 'Mark holiday' : 'Publish message',
       [
-        const FieldSpec('title', 'Title', required: true),
+        if (!holiday) const FieldSpec('title', 'Title', required: true),
         if (holiday)
           const FieldSpec(
             'event_date',
@@ -2083,12 +2100,13 @@ class _AdminPageState extends State<AdminPage> {
             kind: FieldKind.date,
             required: true,
           ),
-        FieldSpec(
-          holiday ? 'description' : 'body',
-          holiday ? 'Description' : 'Message',
-          required: !holiday,
-          lines: 3,
-        ),
+        if (!holiday)
+          const FieldSpec(
+            'body',
+            'Message',
+            required: true,
+            lines: 3,
+          ),
         FieldSpec(
           allKey,
           'All students',
@@ -2109,10 +2127,12 @@ class _AdminPageState extends State<AdminPage> {
       ],
       initial: {
         allKey: false,
+        if (holiday) 'title': 'Holiday',
         if (holiday) 'event_date': holidayDay,
+        if (holiday) 'event_kind': 'holiday',
         if (index == 13) 'inbox_only': true,
       },
-      action: holiday ? 'Save holiday' : 'Publish',
+      action: holiday ? 'Mark holiday' : 'Publish',
     );
     if (payload != null) {
       await mutate(holiday ? 'admin_holiday' : 'admin_publish', {
@@ -2432,6 +2452,7 @@ class _AdminData {
     this.summary = const {},
     this.rules = const [],
     this.codes = const [],
+    this.deletionRequests = const [],
   });
   final List<db.Row> items,
       branches,
@@ -2439,7 +2460,8 @@ class _AdminData {
       subjects,
       components,
       rules,
-      codes;
+      codes,
+      deletionRequests;
   final db.Row summary;
 }
 

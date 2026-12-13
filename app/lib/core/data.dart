@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
@@ -190,14 +191,43 @@ class AttendxRepository {
   );
 }
 
+bool isOfflineError(Object error) {
+  final text = StringBuffer(error.toString().toLowerCase());
+  if (error is FunctionException && error.details != null) {
+    text.write(' ');
+    text.write(error.details.toString().toLowerCase());
+  }
+  final msg = text.toString();
+  if (error is TimeoutException) return true;
+  const markers = [
+    'socketexception',
+    'clientexception',
+    'failed host lookup',
+    'network is unreachable',
+    'connection refused',
+    'connection reset',
+    'software caused connection abort',
+    'connection closed',
+    'xmlhttprequest error',
+    'no address associated with hostname',
+    'network location cannot be reached',
+    'timed out',
+    'handshakeexception',
+  ];
+  return markers.any(msg.contains);
+}
+
 String userError(Object error) {
+  if (isOfflineError(error)) {
+    return 'No internet connection. Check your Wi-Fi or mobile data and try again.';
+  }
   if (error is FunctionException) {
     final details = error.details;
     if (details is Map && details['message'] is String && error.status != 404) {
       return details['message'] as String;
     }
     if (error.status == 404) {
-      return 'Student access is still being set up. Contact your administrator.';
+      return 'Student access is still being set up. Contact your Admin.';
     }
     return 'Student access is temporarily unavailable. Try again shortly.';
   }
@@ -224,7 +254,7 @@ String userError(Object error) {
     if (error.code == 'PGRST202' ||
         error.code == 'PGRST204' ||
         error.code == 'PGRST205') {
-      return 'The database update for this version is pending. Contact your administrator.';
+      return 'The database update for this version is pending. Contact your Admin.';
     }
     if (error.code == '57014' || error.code == 'PGRST003') {
       return 'The database took too long to respond. Wait a moment, then refresh before trying again.';

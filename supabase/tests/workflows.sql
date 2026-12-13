@@ -127,7 +127,20 @@ select pg_temp.check_true(exists(select 1 from public.semester_subjects
  where semester_id=pg_temp.setting('backup_term') and subject_id=pg_temp.setting('subject')),'Restoring subject backups recovers semester assignments');
 select public.admin_delete_semester(pg_temp.setting('backup_term'));
 
-select set_config('attendx.test_day',((now() at time zone 'Asia/Kolkata')::date+7)::text,true);
+select set_config(
+ 'attendx.test_day',
+ (
+  select min(d)::text
+  from generate_series(
+   (now() at time zone 'Asia/Kolkata')::date + 7,
+   (now() at time zone 'Asia/Kolkata')::date + 21,
+   interval '1 day'
+  ) g(d)
+  where extract(isodow from d) <> 7
+    and not exists(select 1 from public.official_holidays h where h.holiday_date = d::date and h.active)
+ ),
+ true
+);
 select set_config('attendx.test_combined',public.admin_save_session(jsonb_build_object(
  'subject_id',pg_temp.setting('subject'),'kind','lecture','local_date',current_setting('attendx.test_day'),
  'start_time','10:00','end_time','11:00','location','Lecture Theatre',

@@ -16,31 +16,13 @@ Duration motion(BuildContext context, [int milliseconds = 240]) => Duration(
 );
 
 /// Apple-calibrated semantic surface and foreground ink pairs.
-(Color, Color) accent(BuildContext context, int tone) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  return switch (tone) {
-    1 =>
-      dark
-          ? (const Color(0xff123220), const Color(0xff34d399))
-          : (const Color(0xffe8faee), const Color(0xff136f38)),
-    2 =>
-      dark
-          ? (const Color(0xff3a1618), const Color(0xffff6961))
-          : (const Color(0xffffebea), const Color(0xffb91c1c)),
-    3 =>
-      dark
-          ? (const Color(0xff38260e), const Color(0xffffb340))
-          : (const Color(0xfffff4df), const Color(0xffa14a00)),
-    4 =>
-      dark
-          ? (const Color(0xff1d1c3e), const Color(0xff8e8dff))
-          : (const Color(0xffececff), const Color(0xff3f3ec9)),
-    _ =>
-      dark
-          ? (const Color(0xff112645), const Color(0xff409cff))
-          : (const Color(0xffe8f2ff), const Color(0xff005bbf)),
-  };
-}
+(Color, Color) accent(BuildContext context, int tone) => switch (tone) {
+  1 => (const Color(0xffe8faee), const Color(0xff136f38)),
+  2 => (const Color(0xffffebea), const Color(0xffb91c1c)),
+  3 => (const Color(0xfffff4df), const Color(0xffa14a00)),
+  4 => (const Color(0xffececff), const Color(0xff3f3ec9)),
+  _ => (const Color(0xffe8f2ff), const Color(0xff005bbf)),
+};
 
 /// Custom-painted Apple-style squircle tile containing the geometric AX check-monogram.
 class AttendXLogoMark extends StatelessWidget {

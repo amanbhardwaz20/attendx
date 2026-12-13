@@ -24,8 +24,66 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Ensure CI Firebase stub exists when untracked
+        run: |
+          if [ ! -f lib/firebase_options.dart ]; then
+            cat << 'EOF' > lib/firebase_options.dart
+          import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+          class DefaultFirebaseOptions {
+            static const FirebaseOptions currentPlatform = FirebaseOptions(
+              apiKey: 'ci-placeholder',
+              appId: '1:000000000000:android:0000000000000000',
+              messagingSenderId: '000000000000',
+              projectId: 'attendx-ci',
+            );
+          }
+          EOF
+          fi
+
       - name: Analyze Dart & Flutter code
         run: flutter analyze
 
       - name: Run unit & widget tests
         run: flutter test
+
+      - name: Build Web bundle
+        run: flutter build web --release --no-web-resources-cdn --dart-define=SUPABASE_URL=https://attendx-example.supabase.co --dart-define=SUPABASE_ANON_KEY=ci-placeholder
+
+  database_sql_tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install PGlite runner
+        run: npm ci --prefix scripts/pg-test
+
+      - name: Run PGlite SQL migration and RLS/workflow tests
+        run: npm test --prefix scripts/pg-test
+
+  edge_function_checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run student-access Edge Function tests
+        run: node --test scripts/student-access-test.mjs
+
+      - name: Typecheck Supabase Edge Functions
+        run: deno check supabase/functions/push-dispatch/index.ts supabase/functions/student-access/index.ts

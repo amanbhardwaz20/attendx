@@ -7,37 +7,28 @@ export 'visuals.dart';
 
 const brand = cobalt;
 
-ThemeData attendxTheme(Brightness brightness) {
-  final dark = brightness == Brightness.dark;
+ThemeData attendxTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: brand,
-    brightness: brightness,
-    primary: dark ? cobaltBright : cobalt,
+    brightness: Brightness.light,
+    primary: cobalt,
     onPrimary: Colors.white,
-    surface: dark ? const Color(0xff1c1c1e) : Colors.white,
-    surfaceContainerLowest: dark ? const Color(0xff121214) : Colors.white,
-    surfaceContainerLow: dark
-        ? const Color(0xff242426)
-        : const Color(0xfff9f9fb),
-    surfaceContainer: dark ? const Color(0xff2c2c2e) : const Color(0xffe5e5ea),
-    surfaceContainerHigh: dark
-        ? const Color(0xff3a3a3c)
-        : const Color(0xffdcdcde),
-    primaryContainer: dark ? const Color(0xff0f2d56) : const Color(0xffe5f1ff),
-    onPrimaryContainer: dark
-        ? const Color(0xff99ccff)
-        : const Color(0xff004a99),
-    outlineVariant: dark ? const Color(0xff38383a) : const Color(0xffd8d8df),
+    surface: Colors.white,
+    surfaceContainerLowest: Colors.white,
+    surfaceContainerLow: const Color(0xfff9f9fb),
+    surfaceContainer: const Color(0xffe5e5ea),
+    surfaceContainerHigh: const Color(0xffdcdcde),
+    primaryContainer: const Color(0xffe5f1ff),
+    onPrimaryContainer: const Color(0xff004a99),
+    outlineVariant: const Color(0xffd8d8df),
   );
   final base = ThemeData(
     useMaterial3: true,
     fontFamily: 'Inter',
     colorScheme: scheme,
-    scaffoldBackgroundColor: dark
-        ? const Color(0xff000000)
-        : const Color(0xfff2f2f7),
+    scaffoldBackgroundColor: const Color(0xfff2f2f7),
   );
-  final hairline = scheme.outlineVariant.withValues(alpha: dark ? .8 : .75);
+  final hairline = scheme.outlineVariant.withValues(alpha: .75);
   OutlineInputBorder fieldBorder(Color color, [double width = 1]) =>
       OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -104,7 +95,7 @@ ThemeData attendxTheme(Brightness brightness) {
       ),
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: scheme.surface.withValues(alpha: dark ? .92 : .94),
+      backgroundColor: scheme.surface.withValues(alpha: .94),
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       shape: Border(bottom: BorderSide(color: hairline, width: 0.7)),
@@ -153,12 +144,11 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = tone;
     final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return Card(
       color: tint == null
           ? null
           : Color.alphaBlend(
-              accent(context, tint).$1.withValues(alpha: dark ? .45 : .60),
+              accent(context, tint).$1.withValues(alpha: .60),
               colors.surface,
             ),
       child: Padding(padding: EdgeInsets.all(padding), child: child),
@@ -522,7 +512,6 @@ class Metric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final (background, foreground) = accent(context, tone);
     final badge = DecoratedBox(
       decoration: BoxDecoration(
@@ -582,7 +571,7 @@ class Metric extends StatelessWidget {
         color: colors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: dark ? .85 : .75),
+          color: colors.outlineVariant.withValues(alpha: .75),
           width: 0.8,
         ),
       ),

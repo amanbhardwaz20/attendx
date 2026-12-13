@@ -17,7 +17,8 @@ import 'core/recovery_location.dart';
 import 'core/app_updates.dart';
 import 'core/data.dart' as db;
 import 'core/design.dart';
-import 'core/push.dart';
+import 'core/legal_support.dart';
+import 'core/offline_cache.dart';
 import 'core/session_storage.dart';
 import 'core/student_password.dart';
 import 'core/workspace_back.dart';
@@ -77,7 +78,7 @@ class _BootstrapState extends State<_Bootstrap> {
         return MaterialApp(
           title: 'AttendX',
           debugShowCheckedModeBanner: false,
-          theme: attendxTheme(Brightness.light),
+          theme: attendxTheme(),
           home: Scaffold(
             body: configured && !snapshot.hasError
                 ? const AttendxLoading(LoadingScene.startup)
@@ -126,7 +127,6 @@ class AttendX extends StatefulWidget {
 }
 
 class _AttendXState extends State<AttendX> {
-  late bool dark = widget.store.getBool('dark') ?? false;
   bool recovery = false;
   bool openAdmin = false;
   bool passwordWasReset = false;
@@ -169,18 +169,11 @@ class _AttendXState extends State<AttendX> {
     super.dispose();
   }
 
-  void changeTheme() {
-    setState(() => dark = !dark);
-    unawaited(widget.store.setBool('dark', dark));
-  }
-
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'AttendX',
     debugShowCheckedModeBanner: false,
-    theme: attendxTheme(Brightness.light),
-    darkTheme: attendxTheme(Brightness.dark),
-    themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+    theme: attendxTheme(),
     home: AppUpdateHost(
       child: recoveryHash != null
           ? AdminRecoveryLink(
@@ -259,8 +252,6 @@ class _AttendXState extends State<AttendX> {
           : Workspace(
               widget.repo,
               key: ValueKey(user),
-              toggleTheme: changeTheme,
-              dark: dark,
             ),
     ),
   );
@@ -273,15 +264,8 @@ class Destination {
 }
 
 class Workspace extends StatefulWidget {
-  const Workspace(
-    this.repo, {
-    required this.toggleTheme,
-    required this.dark,
-    super.key,
-  });
+  const Workspace(this.repo, {super.key});
   final db.AttendxRepository repo;
-  final VoidCallback toggleTheme;
-  final bool dark;
   @override
   State<Workspace> createState() => _WorkspaceState();
 }
@@ -295,12 +279,12 @@ typedef _WorkspaceLocation = ({
 
 class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   late Future<(db.Row?, db.Row)> state = load();
-  late final PushRegistration push = PushRegistration(widget.repo);
   late final RealtimeChannel profileUpdates;
   RealtimeChannel? inboxUpdates;
   int selected = 0;
+  int studentSemesterNo = 1;
+  bool bootOffline = false;
   final List<_WorkspaceLocation> backStack = [];
-  final scaffoldKey = GlobalKey<ScaffoldState>();
   final menuSearch = TextEditingController();
   String menuQuery = '';
   bool pendingOnly = false, adminSession = false;
@@ -322,15 +306,40 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     Destination('Subjects & labs', Icons.school_outlined),
     Destination('History & calendar', Icons.calendar_month_outlined),
     Destination('Reports', Icons.query_stats_outlined),
-    Destination('Inbox', Icons.notifications_none),
+    Destination('Notices', Icons.notifications_none),
     Destination('Profile', Icons.person_outline),
     Destination('Exams', Icons.assignment_outlined),
     Destination('Semester recap', Icons.auto_awesome_outlined),
+    Destination('Privacy Policy', Icons.privacy_tip_outlined),
+    Destination('Terms & Conditions', Icons.gavel_outlined),
+    Destination('Delete Account', Icons.delete_forever_outlined),
   ];
 
   Future<(db.Row?, db.Row)> load() async {
-    final profile = await widget.repo.profile();
-    final settings = await widget.repo.settings();
+    final uid = widget.repo.client.auth.currentUser?.id ?? '';
+    studentSemesterNo = (await OfflineCache.getSelectedSemester(uid)).clamp(1, 8);
+    late final db.Row? profile;
+    late final db.Row settings;
+    try {
+      profile = await widget.repo.profile();
+      settings = await widget.repo.settings();
+      bootOffline = false;
+      final profSem = profile?['semester_no'];
+      if (profSem is int && profSem >= 1 && profSem <= 8) {
+        studentSemesterNo = profSem;
+        await OfflineCache.setSelectedSemester(uid, profSem);
+      }
+      await OfflineCache.saveBoot(uid, profile, settings);
+    } catch (error) {
+      if (db.isOfflineError(error)) {
+        final cached = await OfflineCache.loadBoot(uid);
+        if (cached != null) {
+          bootOffline = true;
+          return cached;
+        }
+      }
+      rethrow;
+    }
     if (mounted) {
       final needsQueue =
           profile?['role'] == 'super_admin' &&
@@ -366,7 +375,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (profile?['role'] == 'student' && profile?['status'] == 'approved') {
       await refreshAcademic(settings);
       academicTimer ??= Timer.periodic(
-        const Duration(minutes: 1),
+        const Duration(minutes: 15),
         (_) => unawaited(refreshAcademic(settings)),
       );
     }
@@ -484,10 +493,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   void goBack() {
-    if (scaffoldKey.currentState?.isDrawerOpen ?? false) {
-      scaffoldKey.currentState!.closeDrawer();
-      return;
-    }
     if (backStack.isEmpty) return;
     setState(() {
       final previous = backStack.removeLast();
@@ -604,16 +609,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     recapExpiry?.cancel();
     menuSearch.dispose();
     unawaited(widget.repo.client.removeChannel(profileUpdates));
-    push.dispose();
     super.dispose();
   }
 
   Future<void> signOut() async {
-    try {
-      await push.detach();
-    } catch (_) {
-      if (mounted) toast(context, 'Push could not be disabled on this device.');
-    }
+    await OfflineCache.clearUser(widget.repo.client.auth.currentUser?.id);
     await widget.repo.client.auth.signOut();
   }
 
@@ -634,6 +634,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ),
         );
       }
+      final archived = profile?['maintenance_archived'] == true;
       final approved = profile?['status'] == 'approved';
       final destinations = admin
           ? [
@@ -651,15 +652,56 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 EmptyMessage(
                   profile == null
                       ? 'This sign-in has no AttendX profile. Contact the administrator.'
+                      : archived
+                      ? 'This account has been deactivated and anonymized.'
                       : profile['status'] == 'rejected'
                       ? 'Your registration was declined. Review your inbox or contact the administrator.'
                       : 'Your registration is awaiting approval.',
                 ),
                 if (profile != null)
                   SizedBox(height: 440, child: InboxPage(widget.repo)),
-                OutlinedButton(
-                  onPressed: reload,
-                  child: const Text('Check status'),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    OutlinedButton(
+                      onPressed: reload,
+                      child: const Text('Check status'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PrivacyPolicyPage(),
+                        ),
+                      ),
+                      child: const Text('Privacy Policy'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const TermsConditionsPage(),
+                        ),
+                      ),
+                      child: const Text('Terms & Conditions'),
+                    ),
+                    if (profile != null && !archived)
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Theme.of(context).colorScheme.error,
+                          foregroundColor: Theme.of(context).colorScheme.onError,
+                        ),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => DeleteAccountPage(
+                              repo: widget.repo,
+                              profile: profile,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.delete_forever_outlined),
+                        label: const Text('Request Account Deletion'),
+                      ),
+                  ],
                 ),
               ],
             )
@@ -693,20 +735,50 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               semester: adminSemester,
               openSemester: (term, page) => openPage(page, term: term),
             )
+          : index == 9
+          ? PrivacyPolicyPage(
+              key: const ValueKey('student-privacy'),
+              embedded: true,
+              onOpenTerms: () => openPage(10),
+              onOpenDeleteAccount: () => openPage(11),
+            )
+          : index == 10
+          ? TermsConditionsPage(
+              key: const ValueKey('student-terms'),
+              embedded: true,
+              onOpenPrivacy: () => openPage(9),
+            )
+          : index == 11
+          ? DeleteAccountPage(
+              key: const ValueKey('student-delete'),
+              repo: widget.repo,
+              profile: profile!,
+              embedded: true,
+            )
           : StudentPage(
               key: ValueKey(
-                'student-$index-${studentSemester?['id']}-${studentSemester?['starts_on']}-${studentSemester?['ends_on']}',
+                'student-$index-$studentSemesterNo-$bootOffline-${studentSemester?['id']}',
               ),
               repo: widget.repo,
               index: index,
               profile: profile!,
               settings: settings,
-              push: push,
               open: openPage,
               semesters: studentTerms,
               semester: studentSemester,
+              semesterNo: studentSemesterNo,
+              bootOffline: bootOffline,
               showRecap: recapAvailable,
               onSemester: (term) => setState(() => studentSemester = term),
+              onSemesterNo: (nextNo) {
+                unawaited(
+                  OfflineCache.setSelectedSemester(
+                    widget.repo.client.auth.currentUser?.id ?? '',
+                    nextNo,
+                  ),
+                );
+                setState(() => studentSemesterNo = nextNo);
+              },
             );
       return LayoutBuilder(
         builder: (context, constraints) {
@@ -722,48 +794,102 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             };
           }
 
-          Widget link(int i) => ListTile(
-            dense: true,
-            selected: i == index,
-            selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
-            selectedColor: Theme.of(context).colorScheme.onPrimaryContainer,
-            iconColor: Theme.of(context).colorScheme.primary,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 11),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(13),
-            ),
-            leading: Icon(destinations[i].icon, size: 20),
-            title: Text(destinations[i].label),
-            trailing: sectionPending(i) > 0
-                ? Badge(
-                    label: Text(
-                      sectionPending(i) > 99 ? '99+' : '${sectionPending(i)}',
+          List<Widget> buildMenuLinks(bool sheet) {
+            Widget menuItem(int i) => ListTile(
+              dense: true,
+              selected: i == index,
+              selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
+              selectedColor: Theme.of(context).colorScheme.onPrimaryContainer,
+              iconColor: Theme.of(context).colorScheme.primary,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 11),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13),
+              ),
+              leading: Icon(destinations[i].icon, size: 20),
+              title: Text(destinations[i].label),
+              trailing: sectionPending(i) > 0
+                  ? Badge(
+                      label: Text(
+                        sectionPending(i) > 99 ? '99+' : '${sectionPending(i)}',
+                      ),
+                    )
+                  : null,
+              onTap: () {
+                if (sheet) Navigator.pop(context);
+                menuSearch.clear();
+                if (menuQuery.isNotEmpty) setState(() => menuQuery = '');
+                openPage(i);
+              },
+            );
+            const groups = {
+              'Workspace': [0, 1, 19, 2, 3, 4],
+              'Academic planning': [23, 5, 6, 7, 18, 8, 21, 22, 10],
+              'Attendance & notices': [9, 11, 13, 14, 15],
+              'Administration': [24, 16, 17, 20],
+            };
+            bool isVisible(int i) =>
+                admin ? i != 12 : (i != 8 || recapAvailable);
+            bool matches(int i) =>
+                isVisible(i) &&
+                destinations[i].label.toLowerCase().contains(menuQuery);
+            final checkUpdates = AppUpdateHost.checkFrom(context);
+            return [
+              if (menuQuery.isNotEmpty &&
+                  !List.generate(destinations.length, (i) => i).any(matches) &&
+                  !(admin && 'admin security'.contains(menuQuery)))
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('No menu items match your search.'),
+                ),
+              if (checkUpdates != null && menuQuery.isEmpty)
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.system_update_outlined),
+                  title: const Text('Check for app updates'),
+                  onTap: () {
+                    if (sheet) Navigator.pop(context);
+                    checkUpdates();
+                  },
+                ),
+              if (admin) ...[
+                if (menuQuery.isEmpty || 'admin security'.contains(menuQuery))
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.shield_outlined),
+                    title: const Text('Admin security'),
+                    onTap: () {
+                      if (sheet) Navigator.pop(context);
+                      openSecurity();
+                    },
+                  ),
+                for (final section in groups.entries)
+                  if (section.value.any(matches)) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 8, 4),
+                      child: Text(
+                        section.key,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                  )
-                : null,
-            onTap: () {
-              if (!wide) scaffoldKey.currentState?.closeDrawer();
-              menuSearch.clear();
-              if (menuQuery.isNotEmpty) setState(() => menuQuery = '');
-              openPage(i);
-            },
-          );
-          const groups = {
-            'Campus': [0, 1, 19, 2, 3, 4],
-            'Academic planning': [23, 5, 6, 7, 18, 8, 21, 22, 10],
-            'Attendance & communication': [9, 11, 12, 13, 14, 15],
-            'Administration': [24, 16, 17, 20],
-          };
-          bool isVisible(int i) => admin || i != 8 || recapAvailable;
-          bool matches(int i) =>
-              isVisible(i) &&
-              destinations[i].label.toLowerCase().contains(menuQuery);
-          final menuFilter = Padding(
+                    for (final i in section.value.where(matches)) menuItem(i),
+                  ],
+              ] else
+                for (var i = 0; i < destinations.length; i++)
+                  if (matches(i)) menuItem(i),
+            ];
+          }
+
+          Widget buildMenuFilter([VoidCallback? refreshModal]) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 5),
             child: TextField(
               controller: menuSearch,
-              onChanged: (value) =>
-                  setState(() => menuQuery = value.trim().toLowerCase()),
+              onChanged: (value) {
+                setState(() => menuQuery = value.trim().toLowerCase());
+                refreshModal?.call();
+              },
               decoration: InputDecoration(
                 labelText: 'Search menu',
                 prefixIcon: const Icon(Icons.search),
@@ -774,69 +900,54 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         onPressed: () {
                           menuSearch.clear();
                           setState(() => menuQuery = '');
+                          refreshModal?.call();
                         },
                         icon: const Icon(Icons.close),
                       ),
               ),
             ),
           );
-          final checkUpdates = AppUpdateHost.checkFrom(context);
-          final links = [
-            if (menuQuery.isNotEmpty &&
-                !List.generate(destinations.length, (i) => i).any(matches) &&
-                !(admin && 'admin security'.contains(menuQuery)))
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: Text('No menu items match your search.'),
+
+          Future<void> openMoreSheet() async {
+            if (admin) unawaited(refreshApprovals());
+            await showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              useSafeArea: true,
+              showDragHandle: true,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
-            if (checkUpdates != null && menuQuery.isEmpty)
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.system_update_outlined),
-                title: const Text('Check for app updates'),
-                onTap: () {
-                  if (!wide) scaffoldKey.currentState?.closeDrawer();
-                  checkUpdates();
-                },
-              ),
-            if (admin) ...[
-              if (menuQuery.isEmpty || 'admin security'.contains(menuQuery))
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.shield_outlined),
-                  title: const Text('Admin security'),
-                  onTap: () {
-                    if (!wide) scaffoldKey.currentState?.closeDrawer();
-                    openSecurity();
-                  },
-                ),
-              for (final section in groups.entries)
-                if (section.value.any(matches)) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 8, 4),
-                    child: Text(
-                      section.key,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w800,
+              builder: (sheetContext) => StatefulBuilder(
+                builder: (sheetContext, setSheetState) => DraggableScrollableSheet(
+                  expand: false,
+                  initialChildSize: 0.72,
+                  minChildSize: 0.45,
+                  maxChildSize: 0.92,
+                  builder: (_, scrollController) => ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                        child: BrandMark(),
                       ),
-                    ),
+                      buildMenuFilter(() => setSheetState(() {})),
+                      ...buildMenuLinks(true),
+                    ],
                   ),
-                  for (final i in section.value.where(matches)) link(i),
-                ],
-            ] else
-              for (var i = 0; i < destinations.length; i++)
-                if (matches(i)) link(i),
-          ];
+                ),
+              ),
+            );
+          }
+
           final colors = Theme.of(context).colorScheme;
-          final isDark = Theme.of(context).brightness == Brightness.dark;
           return WorkspaceBackScope(
             atHome: index == 0,
             hasHistory: backStack.isNotEmpty,
-            drawerOpen: () => scaffoldKey.currentState?.isDrawerOpen ?? false,
+            drawerOpen: () => false,
             onBack: goBack,
             child: Scaffold(
-              key: scaffoldKey,
               extendBody: !wide && approved,
               appBar: AppBar(
                 leading: backStack.isNotEmpty
@@ -852,15 +963,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         child: BrandMark(),
                       ),
                 actions: [
-                  if (!wide && approved && backStack.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Open navigation menu',
-                      icon: Badge(
-                        isLabelVisible: admin && bellCount > 0,
-                        child: const Icon(Icons.menu),
-                      ),
-                      onPressed: () => scaffoldKey.currentState?.openDrawer(),
-                    ),
                   if (admin)
                     IconButton(
                       tooltip: bellCount == 0
@@ -880,15 +982,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       onPressed: openSecurity,
                     ),
                   IconButton(
-                    tooltip: widget.dark ? 'Use light mode' : 'Use dark mode',
-                    icon: Icon(
-                      widget.dark
-                          ? Icons.light_mode_outlined
-                          : Icons.dark_mode_outlined,
-                    ),
-                    onPressed: widget.toggleTheme,
-                  ),
-                  IconButton(
                     tooltip: 'Sign out',
                     onPressed: signOut,
                     icon: const Icon(Icons.logout),
@@ -896,23 +989,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   const SizedBox(width: 8),
                 ],
               ),
-              drawer: !wide && approved
-                  ? Drawer(
-                      child: SafeArea(
-                        child: ListView(
-                          padding: const EdgeInsets.all(12),
-                          children: [
-                            const Padding(
-                              padding: EdgeInsets.all(10),
-                              child: BrandMark(),
-                            ),
-                            menuFilter,
-                            ...links,
-                          ],
-                        ),
-                      ),
-                    )
-                  : null,
               body: Row(
                 children: [
                   if (wide && approved)
@@ -936,8 +1012,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                               padding: EdgeInsets.fromLTRB(8, 5, 0, 19),
                               child: BrandMark(),
                             ),
-                            menuFilter,
-                            ...links,
+                            buildMenuFilter(),
+                            ...buildMenuLinks(false),
                           ],
                         ),
                       ),
@@ -984,9 +1060,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             borderRadius: BorderRadius.circular(28),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: isDark ? .48 : .10,
-                                ),
+                                color: Colors.black.withValues(alpha: .10),
                                 blurRadius: 24,
                                 offset: const Offset(0, 8),
                               ),
@@ -1001,13 +1075,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                               ),
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: colors.surface.withValues(
-                                    alpha: isDark ? .82 : .88,
-                                  ),
+                                  color: colors.surface.withValues(alpha: .88),
                                   borderRadius: BorderRadius.circular(28),
                                   border: Border.all(
                                     color: colors.outlineVariant.withValues(
-                                      alpha: isDark ? .65 : .70,
+                                      alpha: .70,
                                     ),
                                     width: 0.8,
                                   ),
@@ -1020,8 +1092,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                   animationDuration: motion(context, 220),
                                   onDestinationSelected: (slot) {
                                     if (slot == 3) {
-                                      if (admin) unawaited(refreshApprovals());
-                                      scaffoldKey.currentState?.openDrawer();
+                                      unawaited(openMoreSheet());
                                     } else {
                                       openPage(tabs[slot]);
                                     }

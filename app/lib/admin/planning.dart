@@ -889,6 +889,7 @@ extension _PlanningPanels on _AdminPageState {
               pending == (supportStatus == 'pending')) &&
           [
             'student_name',
+            'reason',
             'college_id',
             'subject_name',
             'kind',
@@ -896,23 +897,34 @@ extension _PlanningPanels on _AdminPageState {
     }
 
     final corrections = switch (supportCategory) {
-      ReviewSection.password || ReviewSection.placement => const <db.Row>[],
+      ReviewSection.password ||
+      ReviewSection.placement ||
+      ReviewSection.deletions => const <db.Row>[],
       _ => data.rules.where(matches).toList(),
     };
     final other = data.items
         .where(matches)
         .where(
           (row) => switch (supportCategory) {
-            ReviewSection.attendance => false,
+            ReviewSection.attendance ||
+            ReviewSection.deletions => false,
             ReviewSection.password => row['kind'] == 'password',
-            ReviewSection.placement => row['kind'] == 'placement',
+            ReviewSection.placement =>
+              row['kind'] == 'placement' || row['kind'] == 'semester',
             _ => true,
           },
         )
         .toList();
+    final deletions = switch (supportCategory) {
+      ReviewSection.attendance ||
+      ReviewSection.password ||
+      ReviewSection.placement => const <db.Row>[],
+      _ => data.deletionRequests.where(matches).toList(),
+    };
     final pending = [
       ...data.rules,
       ...data.items,
+      ...data.deletionRequests,
     ].where((row) => row['status'] == 'pending').length;
     return PageBody(
       onRefresh: refresh,
@@ -943,6 +955,7 @@ extension _PlanningPanels on _AdminPageState {
                     (ReviewSection.attendance, 'Attendance'),
                     (ReviewSection.password, 'Password'),
                     (ReviewSection.placement, 'Branch or lab'),
+                    (ReviewSection.deletions, 'Deletions'),
                   ])
                     ChoiceChip(
                       label: Text(label),
@@ -973,12 +986,15 @@ extension _PlanningPanels on _AdminPageState {
             ],
           ),
         ),
-        if (corrections.isEmpty && other.isEmpty)
+        if (corrections.isEmpty && other.isEmpty && deletions.isEmpty)
           EmptyMessage(
             supportStatus == 'pending' && query.isEmpty
                 ? 'No requests awaiting review.'
                 : 'No requests match these filters.',
           ),
+        if (deletions.isNotEmpty)
+          const PageTitle('Account deletion requests'),
+        for (final row in deletions) deletionApplication(row),
         if (corrections.isNotEmpty) const PageTitle('Attendance corrections'),
         for (final row in corrections) attendanceApplication(row),
         if (other.isNotEmpty) const PageTitle('Password and placement'),
@@ -989,10 +1005,14 @@ extension _PlanningPanels on _AdminPageState {
 
   Widget supportApplication(db.Row row) {
     final name = db.value(row, 'student_name', 'Student');
-    final type = row['kind'] == 'placement'
+    final kind = db.value(row, 'kind');
+    final placement = kind == 'placement';
+    final semesterChange = kind == 'semester';
+    final type = placement
         ? 'Placement change'
+        : semesterChange
+        ? 'Semester change'
         : 'Password reset';
-    final placement = row['kind'] == 'placement';
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1000,7 +1020,11 @@ extension _PlanningPanels on _AdminPageState {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: AccentIcon(
-              placement ? Icons.swap_horiz_outlined : Icons.lock_reset_outlined,
+              placement
+                  ? Icons.swap_horiz_outlined
+                  : semesterChange
+                  ? Icons.school_outlined
+                  : Icons.lock_reset_outlined,
               tone: 3,
             ),
             title: Text(name),
@@ -1014,15 +1038,26 @@ extension _PlanningPanels on _AdminPageState {
                 'Account status',
                 db.titleCase(db.value(row, 'account_status')),
               ),
-              supportDetail(
-                'Current placement',
-                supportPlacement(row, 'current_branch', 'current_group'),
-              ),
+              if (!semesterChange)
+                supportDetail(
+                  'Current placement',
+                  supportPlacement(row, 'current_branch', 'current_group'),
+                ),
               if (placement)
                 supportDetail(
                   'Requested placement',
                   supportPlacement(row, 'requested_branch', 'requested_group'),
                 ),
+              if (semesterChange) ...[
+                supportDetail(
+                  'Current semester',
+                  'Semester ${row['current_semester'] ?? 1}',
+                ),
+                supportDetail(
+                  'Requested semester',
+                  'Semester ${row['requested_semester'] ?? 1}',
+                ),
+              ],
               supportDetail('Submitted', supportTimestamp(row, 'created_at')),
               if (row['resolved_at'] != null)
                 supportDetail('Reviewed', supportTimestamp(row, 'resolved_at')),
@@ -1037,7 +1072,7 @@ extension _PlanningPanels on _AdminPageState {
                   onPressed: saving
                       ? null
                       : () async {
-                          if (placement) {
+                          if (placement || semesterChange) {
                             await reviewSupport(row, true);
                           } else {
                             await issueTemporary(
@@ -1049,6 +1084,8 @@ extension _PlanningPanels on _AdminPageState {
                   child: Text(
                     placement
                         ? 'Approve placement'
+                        : semesterChange
+                        ? 'Approve semester'
                         : 'Issue temporary password',
                   ),
                 ),
@@ -1064,9 +1101,14 @@ extension _PlanningPanels on _AdminPageState {
   }
 
   Future<void> reviewSupport(db.Row row, bool accepted) async {
-    final action = accepted ? 'Approve placement' : 'Decline request';
+    final isSemester = row['kind'] == 'semester';
+    final action = accepted
+        ? (isSemester ? 'Approve semester' : 'Approve placement')
+        : 'Decline request';
     final description = accepted
-        ? 'The new branch and lab group will apply to unopened sessions. Attendance history is preserved.'
+        ? (isSemester
+              ? 'Update ${db.value(row, 'student_name', 'this student')} to Semester ${row['requested_semester']}.'
+              : 'The new branch and lab group will apply to unopened sessions. Attendance history is preserved.')
         : 'Decline the open request from ${db.value(row, 'student_name', 'this student')}.';
     if (!await confirm(context, '$action?', description, action) || !mounted) {
       return;
@@ -1074,6 +1116,106 @@ extension _PlanningPanels on _AdminPageState {
     await mutate('admin_review_support', {
       'request_key': row['id'],
       'accepted': accepted,
-    }, accepted ? 'Placement updated.' : 'Request declined.');
+    }, accepted ? (isSemester ? 'Semester updated.' : 'Placement updated.') : 'Request declined.');
+  }
+
+  Widget deletionApplication(db.Row row) {
+    final name = db.value(row, 'student_name', 'Student');
+    final id = db.value(row, 'college_id');
+    final pending = row['status'] == 'pending';
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const AccentIcon(Icons.delete_forever_outlined, tone: 2),
+            title: Text(name),
+            subtitle: Text('$id · Account deletion request'),
+            trailing: StatusTag(db.value(row, 'status')),
+          ),
+          AdaptiveTiles(
+            minimum: 185,
+            children: [
+              supportDetail(
+                'Placement',
+                supportPlacement(row, 'branch_name', 'group_name'),
+              ),
+              supportDetail('Requested', supportTimestamp(row, 'created_at')),
+              if (pending && row['scheduled_delete_at'] != null)
+                supportDetail(
+                  'Auto-approves',
+                  supportTimestamp(row, 'scheduled_delete_at'),
+                ),
+              if (row['reviewed_at'] != null)
+                supportDetail('Reviewed', supportTimestamp(row, 'reviewed_at')),
+            ],
+          ),
+          if (row['reason'] != null && db.value(row, 'reason').isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Reason: ${db.value(row, 'reason')}'),
+          ],
+          if (row['admin_note'] != null &&
+              db.value(row, 'admin_note').isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Admin note: ${db.value(row, 'admin_note')}'),
+          ],
+          if (pending) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilledButton.icon(
+                  onPressed: saving ? null : () => reviewDeletion(row, true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                    foregroundColor: Theme.of(context).colorScheme.onError,
+                  ),
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  label: const Text('Approve & remove user'),
+                ),
+                OutlinedButton(
+                  onPressed: saving ? null : () => reviewDeletion(row, false),
+                  child: const Text('Decline'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> reviewDeletion(db.Row row, bool approved) async {
+    final name = db.value(row, 'student_name', 'this student');
+    final payload = await editFields(
+      context,
+      approved ? 'Approve account deletion' : 'Decline deletion request',
+      [
+        FieldSpec(
+          'note_text',
+          approved ? 'Audit note (optional)' : 'Reason for declining',
+          required: !approved,
+          lines: 3,
+        ),
+      ],
+      action: approved ? 'Approve & remove' : 'Decline',
+    );
+    if (payload == null || !mounted) return;
+    if (approved &&
+        !await confirm(
+          context,
+          'Permanently remove $name?',
+          'This anonymizes the student profile, deletes push tokens, closes open requests, and permanently disables sign-in.',
+          'Approve & remove',
+        )) {
+      return;
+    }
+    await mutate('admin_review_deletion', {
+      'request_key': row['id'],
+      'approved_flag': approved,
+      'note_text': payload['note_text'],
+    }, approved ? 'Account deleted and anonymized.' : 'Deletion request declined.');
   }
 }

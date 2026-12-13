@@ -117,7 +117,7 @@ void main() {
     void noop() {}
     await t.pumpWidget(
       MaterialApp(
-        theme: attendxTheme(Brightness.light),
+        theme: attendxTheme(),
         home: Scaffold(
           body: AdminPage(
             repo: repo,

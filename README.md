@@ -10,7 +10,7 @@ It separates **Student** and **Super Admin** workflows behind database-enforced 
 
 ```mermaid
 flowchart LR
-  Client["Flutter App<br/>(Android / iOS / Web)"] -->|Auth & RPCs / RLS| Supa["Supabase PostgreSQL<br/>21 Migrations + pg_cron"]
+  Client["Flutter App<br/>(Android / iOS / Web)"] -->|Auth & RPCs / RLS| Supa["Supabase PostgreSQL<br/>25 Migrations + pg_cron"]
   Client -->|Student Login / Recovery| StudentFn["Edge Function<br/>student-access"]
   Supa -->|Queued Deliveries| PushFn["Edge Function<br/>push-dispatch"]
   PushFn -->|HTTP v1| FCM["Firebase Cloud Messaging"]
@@ -22,7 +22,7 @@ flowchart LR
 ## Key Capabilities
 
 ### Student Experience
-- **Live Timetable & Self-Marking:** Daily and weekly schedules scoped by branch, lab group, combined classes, cancellations, holidays, and exam pauses, with server-enforced marking windows.
+- **Live Timetable & Self-Marking:** Daily and weekly schedules scoped by branch, lab group, combined classes, cancellations, holidays, and exam pauses, with all-day self-marking on the class date locked after admin corrections, holidays, cancellations, or exam pauses.
 - **Exact Attendance & Lab Policy Math (`app/lib/core/attendance_math.dart`):** Basis-point (`1`–`10000` bps) threshold calculations (`AttendanceCount`) supporting `by_session`, `equal_components`, and `weighted_components` lab policies, exact safe-miss counts, recovery class requirements, and next-class projections.
 - **Semester Recap & Exam Planner:** Term-level summaries, visual slide recaps, and exam schedules (`exam_periods`, `exam_papers`).
 - **Correction Requests & Inbox:** Request past-date attendance corrections for admin review and track push/in-app notifications.
@@ -42,7 +42,7 @@ flowchart LR
 - **Client Token Isolation:** Native mobile sessions and PKCE verifiers are stored in encrypted platform storage (`flutter_secure_storage`).
 - **R8 Shrunk & Signed Releases:** Android release builds enable `isMinifyEnabled = true` and `isShrinkResources = true` with explicit ProGuard rules (`app/android/app/proguard-rules.pro`) and external upload keystore signing (`app/android/key.properties`, git-ignored).
 - **Verified Sideload Updates:** Optional self-hosted APK updates (`AppUpdates.kt`) require an explicit HTTPS `attendx.update_base_url` manifest configuration and verify payload size, SHA-256 digest, package ID, version monotonicity, and signing certificate equality before opening the installer. When unconfigured, no external update requests are made.
-- **Zero Committed Secrets:** `app/config/env.json`, `app/android/key.properties`, keystores (`*.jks`, `*.keystore`), service account JSONs, and local CLI caches remain excluded via `.gitignore`.
+- **Zero Committed Secrets:** `app/config/env.json`, `app/android/key.properties`, `app/android/app/google-services.json`, `app/ios/Runner/GoogleService-Info.plist`, `app/lib/firebase_options.dart`, keystores (`*.jks`, `*.keystore`), service account JSONs, and local CLI caches remain excluded from Git.
 
 ---
 
@@ -51,7 +51,7 @@ flowchart LR
 ```text
 attendx/
 ├── .github/workflows/
-│   ├── ci.yml                     # Flutter pub get, analyze, and test CI
+│   ├── ci.yml                     # Flutter analyze/test/web, PGlite SQL & Edge CI
 │   └── supabase_keepalive.yml     # Periodic REST ping against Supabase
 ├── app/
 │   ├── android/                   # Gradle Kotlin DSL, play/sideload flavors, R8 rules
@@ -77,7 +77,7 @@ attendx/
     ├── functions/
     │   ├── push-dispatch/         # Authorized FCM HTTP v1 notification worker
     │   └── student-access/        # Rate-limited college-ID registration/login edge API
-    ├── migrations/                # 21 ordered PostgreSQL migrations
+    ├── migrations/                # 25 ordered PostgreSQL migrations
     ├── templates/                 # Admin recovery email template
     └── tests/                     # Database workflow, planning & week-change SQL tests
 ```

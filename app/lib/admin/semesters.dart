@@ -160,7 +160,7 @@ extension _SemesterManagement on _AdminPageState {
           ),
         ),
         GradientPanel(
-          colors: const [Color(0xff502345), Color(0xff813153)],
+          colors: const [Color(0xff071b42), Color(0xff0051d5)],
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
